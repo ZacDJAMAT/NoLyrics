@@ -1,8 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 
-export const useBlindTestGame = (onGameOver: (finalScore: number) => void) => {
+export function useBlindTestGame(storageKey?: string) {
     // 1. Nouvelles limites (5 vies, 25 secondes)
-    const [lives, setLives] = useState(5);
     const [score, setScore] = useState(0);
     const [timeLeft, setTimeLeft] = useState(25);
     const [roundStatus, setRoundStatus] = useState<'playing' | 'won' | 'lost'>('playing');
@@ -10,6 +9,24 @@ export const useBlindTestGame = (onGameOver: (finalScore: number) => void) => {
     // 2. 👉 NOUVEAU : Système d'indices (Heardle-like)
     const [hintsUsed, setHintsUsed] = useState(0);
     const [currentDurationMs, setCurrentDurationMs] = useState(1500); // Base : 1.5s
+
+    // On initialise les vies depuis le sessionStorage si une clé est fournie
+    const [lives, setLives] = useState(() => {
+        if (storageKey) {
+            const savedLives = sessionStorage.getItem(`${storageKey}_lives`);
+            if (savedLives !== null) {
+                return parseInt(savedLives, 10);
+            }
+        }
+        return 5; // Ta valeur par défaut
+    });
+
+    // On sauvegarde automatiquement à chaque perte de vie
+    useEffect(() => {
+        if (storageKey) {
+            sessionStorage.setItem(`${storageKey}_lives`, lives.toString());
+        }
+    }, [lives, storageKey]);
 
     // ⏱️ Le Chronomètre (25 secondes)
     useEffect(() => {
@@ -58,15 +75,13 @@ export const useBlindTestGame = (onGameOver: (finalScore: number) => void) => {
 
     // 🔄 Passer à la manche suivante (ou déclencher le Game Over)
     const resetRound = useCallback(() => {
-        if (lives <= 0) {
-            onGameOver(score);
-        } else {
+        if (lives > 0) {
             setRoundStatus('playing');
-            setTimeLeft(25); // On remet à 25s
-            setHintsUsed(0); // On remet les indices à 0
-            setCurrentDurationMs(1500); // On remet l'écoute à 1.5s
+            setTimeLeft(25);
+            setHintsUsed(0);
+            setCurrentDurationMs(1500);
         }
-    }, [lives, score, onGameOver]);
+    }, [lives]);
 
     return {
         lives,
@@ -80,4 +95,4 @@ export const useBlindTestGame = (onGameOver: (finalScore: number) => void) => {
         resetRound,
         isGameOver: lives === 0,
     };
-};
+}

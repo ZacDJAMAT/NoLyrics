@@ -68,7 +68,7 @@ export default function BlindTestGameScreen() {
         submitGuess,
         resetRound,
         isGameOver,
-    } = useBlindTestGame(() => {});
+    } = useBlindTestGame();
 
     useEffect(() => {
         if (isReady && !hasError && roundStatus === 'playing' && !hasAutoPlayed.current) {
