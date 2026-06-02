@@ -34,6 +34,12 @@ export default function MultiplayerLobbyScreen() {
                 return;
             }
 
+            if (data.status === 'finished') {
+                alert("Ce duel est terminé et n'est plus accessible.");
+                navigate('/mode/blindtest');
+                return;
+            }
+
             setMatch(data as MultiplayerMatch);
             setIsLoading(false);
 

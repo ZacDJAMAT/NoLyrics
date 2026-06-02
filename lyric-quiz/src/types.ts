@@ -65,9 +65,14 @@ export interface MultiplayerMatch {
     id: string;
     host_id: string;
     guest_id: string | null;
-    playlist: Song[]; // La playlist est figée dans le temps pour les deux joueurs !
+    playlist: Song[];
     status: MatchStatus;
     host_score: number;
     guest_score: number;
     created_at: string;
+
+    // 👉 NOUVELLES PROPRIÉTÉS AJOUTÉES :
+    host_finished: boolean;
+    guest_finished: boolean;
+    rematch_id: string | null;
 }

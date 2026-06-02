@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import {
@@ -14,7 +14,16 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/lib/supabase';
-import { subscribeToMatch, updateMatchScore, abandonMatch } from '@/lib/multiplayer';
+import {
+    subscribeToMatch,
+    updateMatchScore,
+    abandonMatch,
+    setPlayerFinished,
+    setRematchId,
+    createMatch,
+    joinMatch,
+} from '@/lib/multiplayer';
+import { getArtistTopTracks } from '@/utils/api';
 import { MultiplayerMatch, Song } from '@/types';
 import { useBlindTestAudio } from '@/hooks/useBlindTestAudio';
 import { useBlindTestGame } from '@/hooks/useBlindTestGame';
@@ -30,6 +39,9 @@ export default function MultiplayerGameScreen() {
     const [currentRoundIndex, setCurrentRoundIndex] = useState(0);
     const [showEndScreen, setShowEndScreen] = useState(false);
 
+    const [isCreatingRematch, setIsCreatingRematch] = useState(false);
+    const [isJoiningRematch, setIsJoiningRematch] = useState(false);
+
     const [transitionTimer, setTransitionTimer] = useState<number | null>(null);
 
     // Verrous
@@ -40,14 +52,21 @@ export default function MultiplayerGameScreen() {
     useEffect(() => {
         if (!matchId) return;
 
-        // A. Chargement initial de la playlist figée
         const fetchMatch = async () => {
             const { data } = await supabase
                 .from('multiplayer_matches')
                 .select('*')
                 .eq('id', matchId)
                 .single();
-            if (data) setMatch(data as MultiplayerMatch);
+            if (data) {
+                // ✅ SÉCURITÉ : Si un utilisateur clique sur le lien d'une partie finie, dehors !
+                if (data.status === 'finished') {
+                    alert("Ce duel est terminé et n'est plus accessible.");
+                    navigate('/mode/blindtest');
+                    return;
+                }
+                setMatch(data as MultiplayerMatch);
+            }
         };
         fetchMatch();
 
@@ -69,6 +88,12 @@ export default function MultiplayerGameScreen() {
 
         return () => unsubscribe();
     }, [matchId]);
+
+    useEffect(() => {
+        if (match?.status === 'finished' && !showEndScreen) {
+            navigate('/mode/blindtest');
+        }
+    }, [match?.status, showEndScreen, navigate]);
 
     const currentSong = match?.playlist[currentRoundIndex] as Song | null;
 
@@ -155,17 +180,23 @@ export default function MultiplayerGameScreen() {
         submitGuess(isCorrect);
     };
 
-    const handleNextRound = useCallback(() => {
+    const handleNextRound = () => {
         hasAutoPlayed.current = false;
         hasBroadcastedScore.current = false;
         resetRound();
 
         if (isGameOver || !match || currentRoundIndex >= match.playlist.length - 1) {
             setShowEndScreen(true);
+
+            // 👉 NOUVEAU : On marque ce joueur comme ayant fini sa partie
+            if (user && match) {
+                const role = user.id === match.host_id ? 'host' : 'guest';
+                setPlayerFinished(match.id, role);
+            }
         } else {
             setCurrentRoundIndex((prev) => prev + 1);
         }
-    }, [isGameOver, match, currentRoundIndex, resetRound]);
+    };
 
     useEffect(() => {
         if (roundStatus !== 'playing') {
@@ -199,6 +230,67 @@ export default function MultiplayerGameScreen() {
     const isHost = user?.id === match.host_id;
     const opponentScore = isHost ? match.guest_score : match.host_score;
 
+    // 👉 ACTION A : Créer la revanche (Mêmes artistes, nouvelles musiques)
+    const handleCreateRematch = async () => {
+        if (!match || !user) return;
+        setIsCreatingRematch(true);
+
+        try {
+            // 1. On extrait la liste des artistes uniques présents dans la playlist actuelle
+            const uniqueArtistsMap = new Map();
+            match.playlist.forEach((song) => {
+                if (song.artist && song.artist.id) {
+                    uniqueArtistsMap.set(song.artist.id.toString(), song.artist);
+                }
+            });
+
+            const artistIds = Array.from(uniqueArtistsMap.keys());
+
+            // 2. On recrée une playlist fraîche via Deezer
+            const tracksArrays = await Promise.all(
+                artistIds.map((id) => getArtistTopTracks(id, 50))
+            );
+            const validTracks = tracksArrays
+                .flat()
+                .filter((track) => track.preview && track.preview.trim() !== '');
+
+            if (validTracks.length === 0) {
+                alert('Impossible de régénérer la playlist pour la revanche.');
+                return;
+            }
+            const newShuffledPlaylist = validTracks.sort(() => Math.random() - 0.5);
+
+            // 3. On injecte le nouveau match
+            const newMatchId = await createMatch(user.id, newShuffledPlaylist);
+
+            if (newMatchId) {
+                // 4. On met à jour l'ancien match pour y inscrire l'ID de la revanche (Realtime va l'envoyer à l'adversaire)
+                await setRematchId(match.id, newMatchId);
+
+                // 5. On envoie le créateur directement dans le salon d'attente
+                navigate(`/mode/blindtest/multi/${newMatchId}`);
+            }
+        } catch (err) {
+            console.error('Erreur création revanche:', err);
+        } finally {
+            setIsCreatingRematch(false);
+        }
+    };
+
+    // 👉 ACTION B : Rejoindre la revanche proposée par l'adversaire
+    const handleJoinRematch = async () => {
+        if (!match?.rematch_id || !user) return;
+        setIsJoiningRematch(true);
+
+        const success = await joinMatch(match.rematch_id, user.id);
+        if (success) {
+            navigate(`/mode/blindtest/multi/${match.rematch_id}/play`);
+        } else {
+            alert('Impossible de rejoindre la revanche. Elle a peut-être expiré.');
+            setIsJoiningRematch(false);
+        }
+    };
+
     if (showEndScreen) {
         return (
             <div className="bg-background flex min-h-screen flex-col items-center justify-center p-6 text-center">
@@ -227,12 +319,44 @@ export default function MultiplayerGameScreen() {
                         </div>
                     </div>
 
-                    <Button
-                        onClick={() => navigate('/mode/blindtest')}
-                        className="font-texte bg-secondary hover:bg-secondary/80 w-full rounded-full py-6 text-lg text-black"
-                    >
-                        Quitter le duel
-                    </Button>
+                    <div className="flex w-full flex-col gap-3">
+                        {/* 👉 BOUTON DYNAMIQUE DE REVANCHE */}
+                        {match.rematch_id ? (
+                            <Button
+                                onClick={handleJoinRematch}
+                                disabled={isJoiningRematch}
+                                className="font-texte w-full rounded-full bg-green-500 py-6 text-lg text-white shadow-[0_0_25px_rgba(34,197,94,0.4)] transition-all hover:scale-105 hover:bg-green-600"
+                            >
+                                {isJoiningRematch ? (
+                                    <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                                ) : (
+                                    <Swords className="mr-2 h-5 w-5" />
+                                )}
+                                Rejoindre la Revanche !
+                            </Button>
+                        ) : (
+                            <Button
+                                onClick={handleCreateRematch}
+                                disabled={isCreatingRematch}
+                                className="font-texte bg-secondary hover:bg-secondary/80 w-full rounded-full py-6 text-lg text-black shadow-[0_0_20px_rgba(64,201,255,0.2)] transition-all hover:scale-105"
+                            >
+                                {isCreatingRematch ? (
+                                    <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                                ) : (
+                                    <Swords className="mr-2 h-5 w-5" />
+                                )}
+                                Proposer une Revanche
+                            </Button>
+                        )}
+
+                        <Button
+                            variant="outline"
+                            onClick={() => navigate('/mode/blindtest')}
+                            className="font-texte w-full rounded-full border-white/10 bg-transparent py-6 text-lg text-white hover:bg-white/5"
+                        >
+                            Quitter le duel
+                        </Button>
+                    </div>
                 </div>
             </div>
         );

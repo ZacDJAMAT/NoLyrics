@@ -110,3 +110,46 @@ export const subscribeToMatch = (matchId: string, onUpdate: (match: MultiplayerM
         supabase.removeChannel(channel);
     };
 };
+
+/**
+ * 6. Marquer un joueur comme ayant terminé sa partie
+ * Si l'hôte ET l'invité ont terminé, le statut global passe à 'finished'.
+ */
+export const setPlayerFinished = async (matchId: string, role: 'host' | 'guest'): Promise<void> => {
+    try {
+        // A. On coche le joueur local comme ayant fini
+        const updateData = role === 'host' ? { host_finished: true } : { guest_finished: true };
+        await supabase.from('multiplayer_matches').update(updateData).eq('id', matchId);
+
+        // B. On vérifie si l'autre joueur avait déjà fini
+        const { data } = await supabase
+            .from('multiplayer_matches')
+            .select('host_finished, guest_finished')
+            .eq('id', matchId)
+            .single();
+
+        if (data && data.host_finished && data.guest_finished) {
+            // Les deux ont fini -> Le match est officiellement archivé et clos !
+            await supabase
+                .from('multiplayer_matches')
+                .update({ status: 'finished' })
+                .eq('id', matchId);
+        }
+    } catch (err) {
+        console.error('Erreur setPlayerFinished:', err);
+    }
+};
+
+/**
+ * 7. Enregistrer l'ID de la revanche pour notifier l'adversaire
+ */
+export const setRematchId = async (matchId: string, newMatchId: string): Promise<void> => {
+    try {
+        await supabase
+            .from('multiplayer_matches')
+            .update({ rematch_id: newMatchId })
+            .eq('id', matchId);
+    } catch (err) {
+        console.error('Erreur setRematchId:', err);
+    }
+};
