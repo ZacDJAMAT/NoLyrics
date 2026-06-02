@@ -20,6 +20,7 @@ export const createMatch = async (
             score: 0,
             has_finished: false,
             has_abandoned: false,
+            last_answered_round: -1,
         },
     };
 
@@ -73,6 +74,7 @@ export const joinMatch = async (
             score: 0,
             has_finished: false,
             has_abandoned: false,
+            last_answered_round: -1,
         };
 
         // D. On met à jour la base
@@ -176,11 +178,19 @@ export const setPlayerFinished = async (matchId: string, userId: string): Promis
  */
 export const startMatch = async (matchId: string): Promise<void> => {
     try {
+        // On calcule l'heure exacte de fin (Maintenant + 25 secondes)
+        const endsAt = new Date();
+        endsAt.setSeconds(endsAt.getSeconds() + 25);
+
         await supabase
             .from('multiplayer_matches')
             .update({
                 status: 'playing',
                 started_at: new Date().toISOString(),
+                // 👉 On initialise l'horloge maître
+                sync_round_index: 0,
+                sync_round_status: 'playing',
+                sync_round_ends_at: endsAt.toISOString(),
             })
             .eq('id', matchId);
     } catch (err) {
@@ -238,5 +248,61 @@ export const forceFinishMatch = async (matchId: string): Promise<void> => {
             .eq('status', 'playing'); // Sécurité : on ne met à jour que si c'était en cours
     } catch (err) {
         console.error('Erreur forceFinishMatch:', err);
+    }
+};
+
+/**
+ * 10. Mettre à jour l'horloge maître (Hôte uniquement)
+ * Permet de faire passer tout le monde à la transition, ou à la musique suivante.
+ */
+export const updateMatchSync = async (
+    matchId: string,
+    newIndex: number,
+    newStatus: 'playing' | 'transition',
+    durationSeconds: number
+): Promise<void> => {
+    try {
+        const endsAt = new Date();
+        endsAt.setSeconds(endsAt.getSeconds() + durationSeconds);
+
+        await supabase
+            .from('multiplayer_matches')
+            .update({
+                sync_round_index: newIndex,
+                sync_round_status: newStatus,
+                sync_round_ends_at: endsAt.toISOString(),
+            })
+            .eq('id', matchId);
+    } catch (err) {
+        console.error('Erreur updateMatchSync:', err);
+    }
+};
+
+/**
+ * 11. Enregistrer la réponse d'un joueur (Vrai ou Faux)
+ * Met à jour le score et indique au serveur que ce joueur a validé son round.
+ */
+export const recordPlayerGuess = async (
+    matchId: string,
+    userId: string,
+    newScore: number,
+    roundIndex: number
+): Promise<void> => {
+    try {
+        const { data: match } = await supabase
+            .from('multiplayer_matches')
+            .select('players')
+            .eq('id', matchId)
+            .single();
+        if (!match) return;
+
+        const players = match.players as Record<string, PlayerState>;
+        if (players[userId]) {
+            players[userId].score = newScore;
+            players[userId].last_answered_round = roundIndex; // 👈 Le joueur lève la main !
+            await supabase.from('multiplayer_matches').update({ players }).eq('id', matchId);
+        }
+    } catch (err) {
+        console.error('Erreur recordPlayerGuess:', err);
     }
 };

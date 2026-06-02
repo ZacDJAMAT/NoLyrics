@@ -68,9 +68,9 @@ export interface PlayerState {
     score: number;
     has_finished: boolean;
     has_abandoned: boolean;
+    last_answered_round: number;
 }
 
-// 👉 MISE À JOUR : Le match ne contient plus host/guest en dur, mais un dictionnaire de joueurs
 export interface MultiplayerMatch {
     id: string;
     host_id: string;
@@ -78,9 +78,11 @@ export interface MultiplayerMatch {
     status: MatchStatus;
     created_at: string;
     rematch_id: string | null;
+    players: Record<string, PlayerState>;
+    artists_selection: any[];
+    started_at: string | null;
 
-    // Les nouvelles colonnes JSON de notre Battle Royale
-    players: Record<string, PlayerState>; // Un dictionnaire dynamique : { "uuid-1": {...}, "uuid-2": {...} }
-    artists_selection: any[]; // Pour la revanche
-    started_at: string | null; // Pour le timeout
+    sync_round_index: number;
+    sync_round_status: 'playing' | 'transition';
+    sync_round_ends_at: string;
 }
