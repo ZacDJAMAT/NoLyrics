@@ -59,20 +59,28 @@ export interface SyncedLyricsResult {
     totalHiddenWords: number;
 }
 
-export type MatchStatus = 'waiting' | 'playing' | 'finished' | 'abandoned';
+export type MatchStatus = 'waiting' | 'playing' | 'finished';
 
+// 👉 NOUVEAU : L'état individuel d'un joueur dans la partie
+export interface PlayerState {
+    id: string;
+    username: string;
+    score: number;
+    has_finished: boolean;
+    has_abandoned: boolean;
+}
+
+// 👉 MISE À JOUR : Le match ne contient plus host/guest en dur, mais un dictionnaire de joueurs
 export interface MultiplayerMatch {
     id: string;
     host_id: string;
-    guest_id: string | null;
     playlist: Song[];
     status: MatchStatus;
-    host_score: number;
-    guest_score: number;
     created_at: string;
-
-    // 👉 NOUVELLES PROPRIÉTÉS AJOUTÉES :
-    host_finished: boolean;
-    guest_finished: boolean;
     rematch_id: string | null;
+
+    // Les nouvelles colonnes JSON de notre Battle Royale
+    players: Record<string, PlayerState>; // Un dictionnaire dynamique : { "uuid-1": {...}, "uuid-2": {...} }
+    artists_selection: any[]; // Pour la revanche
+    started_at: string | null; // Pour le timeout
 }

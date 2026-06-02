@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import {
@@ -11,6 +11,9 @@ import {
     Heart,
     Timer,
     Swords,
+    Eye,
+    Trophy,
+    Crown,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/lib/supabase';
@@ -22,6 +25,7 @@ import {
     setRematchId,
     createMatch,
     joinMatch,
+    forceFinishMatch,
 } from '@/lib/multiplayer';
 import { getArtistTopTracks } from '@/utils/api';
 import { MultiplayerMatch, Song } from '@/types';
@@ -34,21 +38,29 @@ export default function MultiplayerGameScreen() {
     const navigate = useNavigate();
     const { user } = useAuth();
 
-    // 👉 ÉTATS MULTIJOUEUR
     const [match, setMatch] = useState<MultiplayerMatch | null>(null);
-    const [currentRoundIndex, setCurrentRoundIndex] = useState(0);
+    // 1. On récupère la progression stockée, sinon on commence à 0
+    const [currentRoundIndex, setCurrentRoundIndex] = useState(() => {
+        const saved = sessionStorage.getItem(`match_${matchId}_round`);
+        return saved ? parseInt(saved, 10) : 0;
+    });
+
+    // 2. On sauvegarde la progression à chaque changement de piste
+    useEffect(() => {
+        if (matchId) {
+            sessionStorage.setItem(`match_${matchId}_round`, currentRoundIndex.toString());
+        }
+    }, [currentRoundIndex, matchId]);
     const [showEndScreen, setShowEndScreen] = useState(false);
 
     const [isCreatingRematch, setIsCreatingRematch] = useState(false);
     const [isJoiningRematch, setIsJoiningRematch] = useState(false);
-
     const [transitionTimer, setTransitionTimer] = useState<number | null>(null);
 
-    // Verrous
     const hasAutoPlayed = useRef(false);
     const hasBroadcastedScore = useRef(false);
 
-    // 1. Initialisation du match et écoute temps réel
+    // 1. Initialisation et Realtime
     useEffect(() => {
         if (!matchId) return;
 
@@ -58,30 +70,18 @@ export default function MultiplayerGameScreen() {
                 .select('*')
                 .eq('id', matchId)
                 .single();
-            if (data) {
-                // ✅ SÉCURITÉ : Si un utilisateur clique sur le lien d'une partie finie, dehors !
-                if (data.status === 'finished') {
-                    alert("Ce duel est terminé et n'est plus accessible.");
-                    navigate('/mode/blindtest');
-                    return;
-                }
-                setMatch(data as MultiplayerMatch);
-            }
+            if (data) setMatch(data as MultiplayerMatch);
         };
         fetchMatch();
 
-        // B. ⚡ Abonnement Temps Réel (pour recevoir le score de l'adversaire)
         const unsubscribe = subscribeToMatch(matchId, (updatedMatch) => {
             setMatch((prev) => {
-                // S'il n'y a pas d'ancien match, on prend le nouveau
                 if (!prev) return updatedMatch;
-
                 return {
                     ...prev,
                     ...updatedMatch,
-                    // 👉 SÉCURITÉ MAXIMALE : On force la conservation de la playlist
-                    // si Supabase décide de ne pas la renvoyer pour économiser de la donnée.
                     playlist: updatedMatch.playlist || prev.playlist,
+                    artists_selection: updatedMatch.artists_selection || prev.artists_selection,
                 };
             });
         });
@@ -89,56 +89,85 @@ export default function MultiplayerGameScreen() {
         return () => unsubscribe();
     }, [matchId]);
 
+    // Variables dérivées (Qui suis-je dans ce Battle Royale ?)
+    const playersList = match ? Object.values(match.players) : [];
+    const isPlayer = user && match ? !!match.players[user.id] : false;
+    const isSpectator = !isPlayer; // Si je ne suis pas dans le JSON, je suis spectateur !
+
+    // Le Classement actuel
+    const sortedPlayers = [...playersList].sort((a, b) => b.score - a.score);
+    const topPlayer = sortedPlayers.length > 0 ? sortedPlayers[0] : null;
+
+    // Statuts de l'écran
+    const isGameCompletelyFinished = match?.status === 'finished';
+    const isWaitingForOthers = isPlayer && showEndScreen && !isGameCompletelyFinished;
+
+    // Force l'affichage de l'écran de fin si le serveur déclare la partie terminée
     useEffect(() => {
-        if (match?.status === 'finished' && !showEndScreen) {
-            navigate('/mode/blindtest');
+        if (isGameCompletelyFinished && !showEndScreen) {
+            setShowEndScreen(true);
         }
-    }, [match?.status, showEndScreen, navigate]);
+    }, [isGameCompletelyFinished, showEndScreen]);
 
-    const currentSong = match?.playlist[currentRoundIndex] as Song | null;
+    // 👉 NOUVEAU : LE TIMEOUT DE 5 MINUTES
+    useEffect(() => {
+        if (!match || match.status !== 'playing' || !match.started_at) return;
 
-    // 2. Audio & Moteur de jeu (Identique au solo !)
+        const checkTimeout = () => {
+            const startTime = new Date(match.started_at!).getTime();
+            const now = new Date().getTime();
+            const timeoutMs = 15 * 60 * 1000; // 5 minutes en millisecondes
+
+            if (now - startTime > timeoutMs) {
+                // Le temps imparti est écoulé, on force la fin !
+                forceFinishMatch(match.id);
+            }
+        };
+
+        // On vérifie immédiatement, puis on revérifie toutes les 10 secondes
+        checkTimeout();
+        const interval = setInterval(checkTimeout, 10000);
+
+        return () => clearInterval(interval);
+    }, [match?.status, match?.started_at, match?.id]);
+
+    const currentSong =
+        match && match.playlist && match.playlist[currentRoundIndex]
+            ? (match.playlist[currentRoundIndex] as Song)
+            : null;
     const { isReady, isPlaying, playSnippet, hasError } = useBlindTestAudio(
         currentSong?.preview || null
     );
 
     const handleQuitMatch = async () => {
         const confirmQuit = window.confirm(
-            'Veux-tu vraiment abandonner ce duel ? Ton adversaire gagnera par forfait.'
+            'Veux-tu vraiment quitter ? Si la partie est en cours, ce sera un abandon.'
         );
-        if (confirmQuit && match) {
-            await abandonMatch(match.id); // On prévient la base de données
+        if (confirmQuit && match && user) {
+            if (isPlayer && !showEndScreen) await abandonMatch(match.id, user.id);
             navigate('/mode/blindtest');
         }
     };
 
-    // Protection contre la fermeture brutale de l'onglet (F5, Croix, Retour navigateur)
     useEffect(() => {
-        if (!matchId) return;
-
+        if (!matchId || isSpectator || showEndScreen) return;
         const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-            // Affiche la popup d'avertissement native du navigateur
             e.preventDefault();
-            e.returnValue = '';
         };
-
         const handleUnload = () => {
-            // Tentative d'envoi du statut "abandoned" si le joueur force la fermeture
-            abandonMatch(matchId);
+            abandonMatch(matchId, user!.id);
         };
-
         window.addEventListener('beforeunload', handleBeforeUnload);
         window.addEventListener('unload', handleUnload);
-
         return () => {
             window.removeEventListener('beforeunload', handleBeforeUnload);
             window.removeEventListener('unload', handleUnload);
         };
-    }, [matchId]);
+    }, [matchId, isSpectator, showEndScreen, user]);
 
     const {
         lives,
-        score,
+        // On a supprimé 'score' d'ici car on utilise celui du JSON !
         timeLeft,
         roundStatus,
         hintsUsed,
@@ -147,31 +176,48 @@ export default function MultiplayerGameScreen() {
         submitGuess,
         resetRound,
         isGameOver,
-    } = useBlindTestGame(() => {});
+    } = useBlindTestGame(`match_${matchId}`);
 
-    // 3. ⚡ ENVOI DU SCORE EN TEMPS RÉEL
+    // ⚡ ENVOI DU SCORE EN TEMPS RÉEL (Protégé contre le F5)
     useEffect(() => {
-        // Dès qu'un round est fini (gagné/perdu), on broadcast le nouveau score !
-        if (roundStatus !== 'playing' && user && match && !hasBroadcastedScore.current) {
+        if (
+            roundStatus !== 'playing' &&
+            user &&
+            match &&
+            isPlayer &&
+            !hasBroadcastedScore.current
+        ) {
             hasBroadcastedScore.current = true;
-            const role = user.id === match.host_id ? 'host' : 'guest';
-            updateMatchScore(match.id, role, score);
-        }
-    }, [roundStatus, score, user, match]);
 
-    // 🤖 L'Auto-play intelligent
+            // On calcule uniquement les points gagnés durant CETTE manche
+            const pointsEarned = roundStatus === 'won' ? 500 - hintsUsed * 50 : 0;
+            // On récupère le score total sauvegardé dans la base de données
+            const currentDbScore = match.players[user.id]?.score || 0;
+
+            // On additionne le tout !
+            updateMatchScore(match.id, user.id, currentDbScore + pointsEarned);
+        }
+    }, [roundStatus, hintsUsed, user, match, isPlayer]);
+
+    // 🤖 L'Auto-play protégé des spectateurs
     useEffect(() => {
-        if (isReady && !hasError && roundStatus === 'playing' && !hasAutoPlayed.current) {
+        if (
+            isReady &&
+            !hasError &&
+            roundStatus === 'playing' &&
+            !hasAutoPlayed.current &&
+            isPlayer &&
+            !showEndScreen
+        ) {
             hasAutoPlayed.current = true;
             playSnippet(1500);
         }
-    }, [isReady, hasError, roundStatus, playSnippet]);
+    }, [isReady, hasError, roundStatus, playSnippet, isPlayer, showEndScreen]);
 
     const handleHintClick = () => {
         useHint();
         playSnippet(currentDurationMs + 500);
     };
-
     const handleGuess = (selectedSong: Song) => {
         if (!currentSong) return;
         const isCorrect =
@@ -180,43 +226,111 @@ export default function MultiplayerGameScreen() {
         submitGuess(isCorrect);
     };
 
-    const handleNextRound = () => {
+    const handleNextRound = useCallback(() => {
         hasAutoPlayed.current = false;
         hasBroadcastedScore.current = false;
         resetRound();
 
         if (isGameOver || !match || currentRoundIndex >= match.playlist.length - 1) {
             setShowEndScreen(true);
-
-            // 👉 NOUVEAU : On marque ce joueur comme ayant fini sa partie
-            if (user && match) {
-                const role = user.id === match.host_id ? 'host' : 'guest';
-                setPlayerFinished(match.id, role);
+            if (user && match && isPlayer) {
+                setPlayerFinished(match.id, user.id); // On se déclare comme ayant fini !
             }
         } else {
             setCurrentRoundIndex((prev) => prev + 1);
         }
-    };
+    }, [isGameOver, match, currentRoundIndex, resetRound, user, isPlayer]);
 
     useEffect(() => {
-        if (roundStatus !== 'playing') {
-            setTransitionTimer(5);
-        } else {
-            setTransitionTimer(null);
-        }
+        if (roundStatus !== 'playing') setTransitionTimer(5);
+        else setTransitionTimer(null);
     }, [roundStatus]);
 
-    // ✅ CORRECTION : handleNextRound est ajoutée aux dépendances
+    const handleNextRoundRef = useRef(handleNextRound);
+    useEffect(() => {
+        handleNextRoundRef.current = handleNextRound;
+    }, [handleNextRound]);
+
     useEffect(() => {
         if (transitionTimer === null) return;
-
         if (transitionTimer > 0) {
             const timeout = setTimeout(() => setTransitionTimer((prev) => prev! - 1), 1000);
             return () => clearTimeout(timeout);
         } else if (transitionTimer === 0) {
-            handleNextRound();
+            // 👉 Appel via la référence, ne dépend plus des mises à jour Realtime !
+            handleNextRoundRef.current();
         }
-    }, [transitionTimer, handleNextRound]);
+    }, [transitionTimer]);
+
+    // 👉 ACTIONS DE REVANCHE BATTLE ROYALE
+    // 👉 LOGIQUE DE REVANCHE BATTLE ROYALE SÉCURISÉE
+    const handleCreateRematch = async () => {
+        if (!match || !user) return;
+        setIsCreatingRematch(true);
+        try {
+            // 1. Recréer la playlist via l'API
+            const artistIds = match.artists_selection.map((a: any) => a.data.id);
+            const tracksArrays = await Promise.all(
+                artistIds.map((id) => getArtistTopTracks(id, 50))
+            );
+            const validTracks = tracksArrays
+                .flat()
+                .filter((track) => track.preview && track.preview.trim() !== '');
+            if (validTracks.length === 0) {
+                alert("Erreur de régénération avec l'API Deezer.");
+                return;
+            }
+
+            // 2. On fige le mélange dans une variable CONSTANTE pour qu'elle soit identique
+            const freshShuffledPlaylist = validTracks.sort(() => Math.random() - 0.5);
+
+            let hostUsername = 'Joueur Inconnu';
+            try {
+                const { data } = await supabase
+                    .from('profiles')
+                    .select('username')
+                    .eq('id', user.id)
+                    .single();
+                if (data?.username) hostUsername = data.username;
+            } catch (e) {}
+
+            // 3. On envoie cette playlist figée à Supabase
+            const newMatchId = await createMatch(
+                user.id,
+                hostUsername,
+                freshShuffledPlaylist, // 👈 Playlist identique envoyée au serveur
+                match.artists_selection
+            );
+
+            if (newMatchId) {
+                await setRematchId(match.id, newMatchId);
+                navigate(`/mode/blindtest/multi/${newMatchId}`);
+            }
+        } catch (err) {
+            console.error('Erreur Revanche:', err);
+        } finally {
+            setIsCreatingRematch(false);
+        }
+    };
+
+    const handleJoinRematch = async () => {
+        if (!match?.rematch_id || !user) return;
+        setIsJoiningRematch(true);
+
+        let guestUsername = 'Joueur Inconnu';
+        try {
+            const { data } = await supabase
+                .from('profiles')
+                .select('username')
+                .eq('id', user.id)
+                .single();
+            if (data?.username) guestUsername = data.username;
+        } catch (e) {}
+
+        const success = await joinMatch(match.rematch_id, user.id, guestUsername);
+        if (success) navigate(`/mode/blindtest/multi/${match.rematch_id}`);
+        else setIsJoiningRematch(false);
+    };
 
     if (!match) {
         return (
@@ -226,142 +340,121 @@ export default function MultiplayerGameScreen() {
         );
     }
 
-    // 🔍 Qui suis-je et quel est le score de l'autre ?
-    const isHost = user?.id === match.host_id;
-    const opponentScore = isHost ? match.guest_score : match.host_score;
-
-    // 👉 ACTION A : Créer la revanche (Mêmes artistes, nouvelles musiques)
-    const handleCreateRematch = async () => {
-        if (!match || !user) return;
-        setIsCreatingRematch(true);
-
-        try {
-            // 1. On extrait la liste des artistes uniques présents dans la playlist actuelle
-            const uniqueArtistsMap = new Map();
-            match.playlist.forEach((song) => {
-                if (song.artist && song.artist.id) {
-                    uniqueArtistsMap.set(song.artist.id.toString(), song.artist);
-                }
-            });
-
-            const artistIds = Array.from(uniqueArtistsMap.keys());
-
-            // 2. On recrée une playlist fraîche via Deezer
-            const tracksArrays = await Promise.all(
-                artistIds.map((id) => getArtistTopTracks(id, 50))
-            );
-            const validTracks = tracksArrays
-                .flat()
-                .filter((track) => track.preview && track.preview.trim() !== '');
-
-            if (validTracks.length === 0) {
-                alert('Impossible de régénérer la playlist pour la revanche.');
-                return;
-            }
-            const newShuffledPlaylist = validTracks.sort(() => Math.random() - 0.5);
-
-            // 3. On injecte le nouveau match
-            const newMatchId = await createMatch(user.id, newShuffledPlaylist);
-
-            if (newMatchId) {
-                // 4. On met à jour l'ancien match pour y inscrire l'ID de la revanche (Realtime va l'envoyer à l'adversaire)
-                await setRematchId(match.id, newMatchId);
-
-                // 5. On envoie le créateur directement dans le salon d'attente
-                navigate(`/mode/blindtest/multi/${newMatchId}`);
-            }
-        } catch (err) {
-            console.error('Erreur création revanche:', err);
-        } finally {
-            setIsCreatingRematch(false);
-        }
-    };
-
-    // 👉 ACTION B : Rejoindre la revanche proposée par l'adversaire
-    const handleJoinRematch = async () => {
-        if (!match?.rematch_id || !user) return;
-        setIsJoiningRematch(true);
-
-        const success = await joinMatch(match.rematch_id, user.id);
-        if (success) {
-            navigate(`/mode/blindtest/multi/${match.rematch_id}/play`);
-        } else {
-            alert('Impossible de rejoindre la revanche. Elle a peut-être expiré.');
-            setIsJoiningRematch(false);
-        }
-    };
-
-    if (showEndScreen) {
+    // =========================================================================
+    // 📺 VUE SPECTATEUR / CLASSEMENT FINAL
+    // =========================================================================
+    if (isGameCompletelyFinished || isSpectator || isWaitingForOthers) {
         return (
-            <div className="bg-background flex min-h-screen flex-col items-center justify-center p-6 text-center">
-                <div className="animate-in zoom-in-95 flex w-full max-w-md flex-col items-center rounded-3xl border border-white/10 bg-black/40 p-8 shadow-2xl backdrop-blur-md duration-500">
-                    <Swords className="text-secondary mb-6 h-24 w-24 drop-shadow-[0_0_30px_rgba(64,201,255,0.6)]" />
-                    <h2 className="font-titre mb-2 text-5xl text-white">DUEL TERMINÉ</h2>
+            <div className="bg-background relative flex min-h-screen flex-col items-center p-6 pt-24">
+                <Button
+                    variant="ghost"
+                    onClick={handleQuitMatch}
+                    className="font-texte absolute top-6 left-6"
+                >
+                    <ArrowLeft className="mr-2 h-5 w-5" /> Quitter
+                </Button>
 
-                    <div className="mb-8 flex w-full flex-col gap-4 rounded-2xl border border-white/10 bg-white/5 p-6">
-                        {/* Mon Score */}
-                        <div className="flex flex-col items-center rounded-xl border border-white/10 bg-white/5 p-4">
-                            <span className="font-texte mb-1 text-xs tracking-widest text-white/50 uppercase">
-                                Ton Score
-                            </span>
-                            <span className="font-titre text-4xl text-white">
-                                {score} <span className="text-lg text-white/50">pts</span>
-                            </span>
-                        </div>
-                        {/* Score Adversaire */}
-                        <div className="flex flex-col items-center rounded-xl border border-white/10 bg-white/5 p-4">
-                            <span className="font-texte text-secondary mb-1 text-xs tracking-widest uppercase">
-                                Score Adversaire
-                            </span>
-                            <span className="font-titre text-secondary text-4xl">
-                                {opponentScore} <span className="text-lg text-white/50">pts</span>
-                            </span>
-                        </div>
+                <div className="animate-in zoom-in-95 flex w-full max-w-2xl flex-col items-center rounded-3xl border border-white/10 bg-black/40 p-8 shadow-2xl backdrop-blur-md duration-500">
+                    {isGameCompletelyFinished ? (
+                        <>
+                            <Trophy className="mb-6 h-20 w-20 text-[#d4af37] drop-shadow-[0_0_30px_rgba(212,175,55,0.6)]" />
+                            <h2 className="font-titre mb-2 text-5xl text-white">
+                                CLASSEMENT FINAL
+                            </h2>
+                        </>
+                    ) : (
+                        <>
+                            <Eye className="text-secondary mb-6 h-20 w-20 animate-pulse drop-shadow-[0_0_30px_rgba(64,201,255,0.6)]" />
+                            <h2 className="font-titre mb-2 text-4xl text-white md:text-5xl">
+                                {isSpectator ? 'MODE SPECTATEUR' : 'EN ATTENTE...'}
+                            </h2>
+                            <p className="font-texte mb-8 text-center tracking-widest text-white/50 uppercase">
+                                La partie est toujours en cours
+                            </p>
+                        </>
+                    )}
+
+                    {/* LEADERBOARD EN DIRECT */}
+                    <div className="mt-4 mb-8 flex w-full flex-col gap-3">
+                        {sortedPlayers.map((p, index) => (
+                            <div
+                                key={p.id}
+                                className={`flex items-center justify-between rounded-xl border p-4 ${p.id === user?.id ? 'bg-secondary/20 border-secondary' : 'border-white/10 bg-white/5'}`}
+                            >
+                                <div className="flex items-center gap-4">
+                                    <span className="font-titre w-8 text-2xl text-white/50">
+                                        #{index + 1}
+                                    </span>
+                                    <span className="font-titre max-w-[150px] truncate text-xl text-white md:max-w-[300px]">
+                                        {p.username}
+                                    </span>
+                                    <div className="flex gap-2">
+                                        {p.has_finished && (
+                                            <span className="text-xl" title="A terminé">
+                                                🏁
+                                            </span>
+                                        )}
+                                        {p.has_abandoned && (
+                                            <span
+                                                className="text-xl opacity-50 grayscale"
+                                                title="A quitté"
+                                            >
+                                                ❌
+                                            </span>
+                                        )}
+                                        {index === 0 && p.score > 0 && (
+                                            <span className="text-xl">👑</span>
+                                        )}
+                                    </div>
+                                </div>
+                                <span className="font-titre text-secondary shrink-0 text-2xl">
+                                    {p.score} pts
+                                </span>
+                            </div>
+                        ))}
                     </div>
 
-                    <div className="flex w-full flex-col gap-3">
-                        {/* 👉 BOUTON DYNAMIQUE DE REVANCHE */}
-                        {match.rematch_id ? (
-                            <Button
-                                onClick={handleJoinRematch}
-                                disabled={isJoiningRematch}
-                                className="font-texte w-full rounded-full bg-green-500 py-6 text-lg text-white shadow-[0_0_25px_rgba(34,197,94,0.4)] transition-all hover:scale-105 hover:bg-green-600"
-                            >
-                                {isJoiningRematch ? (
-                                    <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                    {/* BOUTONS REJOUER (Actifs dès qu'une personne a fini) */}
+                    {(isGameCompletelyFinished || sortedPlayers.some((p) => p.has_finished)) &&
+                        !isSpectator && (
+                            <div className="animate-in fade-in flex w-full flex-col gap-3">
+                                {match.rematch_id ? (
+                                    <Button
+                                        onClick={handleJoinRematch}
+                                        disabled={isJoiningRematch}
+                                        className="font-texte w-full rounded-full bg-green-500 py-6 text-lg text-white shadow-[0_0_25px_rgba(34,197,94,0.4)] transition-all hover:scale-105 hover:bg-green-600"
+                                    >
+                                        {isJoiningRematch ? (
+                                            <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                                        ) : (
+                                            <Swords className="mr-2 h-5 w-5" />
+                                        )}
+                                        Rejoindre la nouvelle partie !
+                                    </Button>
                                 ) : (
-                                    <Swords className="mr-2 h-5 w-5" />
+                                    <Button
+                                        onClick={handleCreateRematch}
+                                        disabled={isCreatingRematch}
+                                        className="font-texte bg-secondary hover:bg-secondary/80 w-full rounded-full py-6 text-lg text-black shadow-[0_0_20px_rgba(64,201,255,0.2)] transition-all hover:scale-105"
+                                    >
+                                        {isCreatingRematch ? (
+                                            <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                                        ) : (
+                                            <Swords className="mr-2 h-5 w-5" />
+                                        )}
+                                        Relancer avec ces artistes
+                                    </Button>
                                 )}
-                                Rejoindre la Revanche !
-                            </Button>
-                        ) : (
-                            <Button
-                                onClick={handleCreateRematch}
-                                disabled={isCreatingRematch}
-                                className="font-texte bg-secondary hover:bg-secondary/80 w-full rounded-full py-6 text-lg text-black shadow-[0_0_20px_rgba(64,201,255,0.2)] transition-all hover:scale-105"
-                            >
-                                {isCreatingRematch ? (
-                                    <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                                ) : (
-                                    <Swords className="mr-2 h-5 w-5" />
-                                )}
-                                Proposer une Revanche
-                            </Button>
+                            </div>
                         )}
-
-                        <Button
-                            variant="outline"
-                            onClick={() => navigate('/mode/blindtest')}
-                            className="font-texte w-full rounded-full border-white/10 bg-transparent py-6 text-lg text-white hover:bg-white/5"
-                        >
-                            Quitter le duel
-                        </Button>
-                    </div>
                 </div>
             </div>
         );
     }
 
+    // =========================================================================
+    // 🎮 VUE JEU ACTIF
+    // =========================================================================
     return (
         <div className="bg-background text-foreground relative flex min-h-screen flex-col items-center p-6 pt-24">
             {/* HUD */}
@@ -370,14 +463,18 @@ export default function MultiplayerGameScreen() {
                     <ArrowLeft className="mr-2 h-5 w-5" /> Quitter
                 </Button>
 
-                <div className="flex gap-6">
-                    {/* Score Adversaire (En direct) */}
-                    <div className="flex flex-col items-center rounded-xl border border-white/10 bg-white/5 px-4 py-2">
-                        <span className="font-texte text-secondary text-[10px] tracking-widest uppercase">
-                            Adversaire
-                        </span>
-                        <div className="font-titre text-secondary text-xl">{opponentScore} pts</div>
-                    </div>
+                <div className="flex gap-4 md:gap-6">
+                    {/* 👑 1er de la partie */}
+                    {topPlayer && topPlayer.id !== user?.id && topPlayer.score > 0 && (
+                        <div className="flex hidden flex-col items-center rounded-xl border border-white/10 bg-white/5 px-3 py-2 sm:flex md:px-4">
+                            <span className="font-texte text-secondary flex items-center gap-1 text-[10px] tracking-widest uppercase">
+                                <Crown className="h-3 w-3" /> 1er : {topPlayer.username}
+                            </span>
+                            <div className="font-titre text-secondary text-xl">
+                                {topPlayer.score} pts
+                            </div>
+                        </div>
+                    )}
 
                     {/* Ton Score et Vies */}
                     <div className="flex flex-col items-end gap-2">
@@ -385,21 +482,16 @@ export default function MultiplayerGameScreen() {
                             {[1, 2, 3, 4, 5].map((life) => (
                                 <Heart
                                     key={life}
-                                    className={`h-5 w-5 ${life <= lives ? 'text-destructive fill-destructive' : 'text-white/20'}`}
+                                    className={`h-5 w-5 md:h-6 md:w-6 ${life <= lives ? 'text-destructive fill-destructive drop-shadow-[0_0_8px_rgba(255,42,95,0.8)]' : 'text-white/20'}`}
                                 />
                             ))}
                         </div>
-                        <div className="font-titre text-2xl text-white">
-                            {score} <span className="text-sm text-white/50">pts</span>
+                        <div className="font-titre text-2xl text-white drop-shadow-md">
+                            {user && match?.players[user.id] ? match.players[user.id].score : 0}{' '}
+                            <span className="text-sm text-white/50">pts</span>
                         </div>
                     </div>
                 </div>
-                {match.status === 'abandoned' && (
-                    <div className="bg-destructive/90 font-texte animate-in slide-in-from-top-4 relative z-40 mb-4 w-full max-w-3xl rounded-xl border border-white/20 p-3 text-center text-white shadow-lg duration-500">
-                        ⚠️ <strong>Victoire par forfait !</strong> Ton adversaire a fui le duel. Tu
-                        peux tout de même terminer ta partie.
-                    </div>
-                )}
             </div>
 
             {/* EN-TÊTE FIXE : Compteur Audio et Temps */}

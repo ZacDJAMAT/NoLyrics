@@ -8,6 +8,7 @@ import { Artist } from '@/types';
 import { SelectionItem } from '@/pages/fillyrics/FillyricsLobbyScreen';
 import { createMatch } from '@/lib/multiplayer';
 import { getArtistTopTracks } from '@/utils/api';
+import { supabase } from '@/lib/supabase';
 
 // 👉 NOUVEAUX IMPORTS POUR LA BASE DE DONNÉES
 import { useAuth } from '@/contexts/AuthContext';
@@ -48,14 +49,32 @@ export default function BlindTestLobbyScreen() {
                 return;
             }
 
-            // 3. Mélanger la playlist (Algorithme de Fisher-Yates rapide)
+            // 3. Mélanger la playlist
             const shuffledPlaylist = validTracks.sort(() => Math.random() - 0.5);
 
-            // 4. Créer le match dans Supabase
-            const matchId = await createMatch(user.id, shuffledPlaylist);
+            // 4. 👉 NOUVEAU : Récupérer le pseudo de l'Hôte pour l'afficher dans le salon
+            let hostUsername = 'Joueur Inconnu';
+            try {
+                const { data } = await supabase
+                    .from('profiles')
+                    .select('username')
+                    .eq('id', user.id)
+                    .single();
+                if (data?.username) hostUsername = data.username;
+            } catch (e) {
+                // S'il n'a pas de profil (ex: invité non configuré), on garde "Joueur Inconnu"
+            }
+
+            // 5. 👉 NOUVEAU : Créer le match avec la nouvelle signature (pseudo + sélection d'artistes)
+            const matchId = await createMatch(
+                user.id,
+                hostUsername,
+                shuffledPlaylist,
+                finalSelection
+            );
 
             if (matchId) {
-                // 5. Rediriger vers notre nouvelle salle d'attente
+                // 6. Rediriger vers notre nouvelle salle d'attente
                 navigate(`/mode/blindtest/multi/${matchId}`);
             } else {
                 alert('Erreur lors de la création du match.');
@@ -130,15 +149,13 @@ export default function BlindTestLobbyScreen() {
                             </h2>
                         </div>
 
-                        <div className="scrollbar-thin scrollbar-thumb-white/10 scrollbar-track-transparent flex snap-x items-start gap-4 overflow-x-auto pb-4">
-                            {' '}
+                        {/* On cache la scrollbar tout en gardant le défilement actif */}
+                        <div className="flex snap-x items-start gap-4 overflow-x-auto pb-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                             {recentGames.map((game: RecentGame) => (
                                 <div
                                     key={game.id}
-                                    // 👉 NOUVEAU : On passe la largeur de 220px à 320px
                                     className="flex max-w-[320px] min-w-[320px] shrink-0 snap-start flex-col items-center rounded-3xl border border-white/10 bg-white/5 p-5 transition-colors hover:bg-white/10"
                                 >
-                                    {/* Grille large pour 5 belles photos */}
                                     <div className="mb-6 grid w-full grid-cols-5 justify-items-center gap-2">
                                         {game.artists.map((artist) => (
                                             <img
@@ -146,20 +163,37 @@ export default function BlindTestLobbyScreen() {
                                                 src={artist.image}
                                                 alt={artist.name}
                                                 title={artist.name}
-                                                // 👉 RETOUR : Aux belles images h-12 w-12 (48px) avec une belle bordure
                                                 className="h-12 w-12 rounded-full border-2 border-black object-cover shadow-lg transition-transform hover:scale-110"
                                             />
                                         ))}
                                     </div>
 
-                                    {/* Bouton Rejouer */}
-                                    <Button
-                                        variant="secondary"
-                                        className="font-texte w-full rounded-full transition-transform hover:scale-105"
-                                        onClick={() => handleStartGame(game.artists)}
-                                    >
-                                        <Play className="mr-2 h-4 w-4" fill="currentColor" /> Lancer
-                                    </Button>
+                                    {/* 👉 NOUVEAU : Double bouton (Solo et En Ligne) */}
+                                    <div className="flex w-full gap-2">
+                                        <Button
+                                            variant="secondary"
+                                            className="font-texte flex-1 rounded-full transition-transform hover:scale-105"
+                                            onClick={() => handleStartGame(game.artists)}
+                                        >
+                                            <Play className="mr-2 h-4 w-4" fill="currentColor" />{' '}
+                                            Solo
+                                        </Button>
+
+                                        <Button
+                                            onClick={() =>
+                                                handleCreateMultiplayerMatch(game.artists)
+                                            }
+                                            disabled={isCreatingMatch}
+                                            className="font-texte bg-secondary text-secondary-foreground hover:bg-secondary/80 flex-1 rounded-full transition-transform hover:scale-105"
+                                        >
+                                            {isCreatingMatch ? (
+                                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                            ) : (
+                                                <Users className="mr-2 h-4 w-4" />
+                                            )}
+                                            En ligne
+                                        </Button>
+                                    </div>
                                 </div>
                             ))}
                         </div>

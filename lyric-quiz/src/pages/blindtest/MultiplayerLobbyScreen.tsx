@@ -2,10 +2,10 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/lib/supabase';
-import { subscribeToMatch, joinMatch } from '@/lib/multiplayer';
-import { MultiplayerMatch } from '@/types';
+import { subscribeToMatch, joinMatch, startMatch } from '@/lib/multiplayer'; // 👈 Ajout de startMatch
+import { MultiplayerMatch, PlayerState } from '@/types';
 import { Button } from '@/components/ui/button';
-import { Copy, Check, Loader2, Users, ArrowLeft } from 'lucide-react';
+import { Copy, Check, Loader2, Users, ArrowLeft, Play, User as UserIcon } from 'lucide-react';
 
 export default function MultiplayerLobbyScreen() {
     const { matchId } = useParams<{ matchId: string }>();
@@ -17,7 +17,7 @@ export default function MultiplayerLobbyScreen() {
     const [isJoining, setIsJoining] = useState(false);
     const [copied, setCopied] = useState(false);
 
-    // 1. Charger les données initiales du match
+    // 1. Charger les données initiales
     useEffect(() => {
         const fetchMatch = async () => {
             if (!matchId) return;
@@ -29,13 +29,13 @@ export default function MultiplayerLobbyScreen() {
                 .single();
 
             if (error || !data) {
-                alert("Ce duel n'existe pas ou est terminé.");
+                alert("Ce salon n'existe pas ou est terminé.");
                 navigate('/mode/blindtest');
                 return;
             }
 
             if (data.status === 'finished') {
-                alert("Ce duel est terminé et n'est plus accessible.");
+                alert("Cette partie est terminée et n'est plus accessible.");
                 navigate('/mode/blindtest');
                 return;
             }
@@ -43,7 +43,7 @@ export default function MultiplayerLobbyScreen() {
             setMatch(data as MultiplayerMatch);
             setIsLoading(false);
 
-            // Si le match est déjà en cours, on téléporte directement dans le jeu
+            // Si le match est déjà en cours, on y va
             if (data.status === 'playing') {
                 navigate(`/mode/blindtest/multi/${matchId}/play`);
             }
@@ -52,26 +52,22 @@ export default function MultiplayerLobbyScreen() {
         fetchMatch();
     }, [matchId, navigate]);
 
-    // 2. ⚡ Écouter les changements en Temps Réel
+    // 2. ⚡ Écouter les changements en Temps Réel (Les joueurs qui rejoignent)
     useEffect(() => {
         if (!matchId) return;
 
         const unsubscribe = subscribeToMatch(matchId, (updatedMatch) => {
             setMatch(updatedMatch);
 
-            // Si l'invité a rejoint, le statut passe à 'playing', on lance le jeu !
+            // 👉 NOUVEAU : C'est l'hôte qui déclenche ça pour tout le monde
             if (updatedMatch.status === 'playing') {
                 navigate(`/mode/blindtest/multi/${matchId}/play`);
             }
         });
 
-        // Nettoyage de l'écouteur quand on quitte la page
-        return () => {
-            unsubscribe();
-        };
+        return () => unsubscribe();
     }, [matchId, navigate]);
 
-    // Action : Copier le lien
     const handleCopyLink = () => {
         const inviteLink = window.location.href;
         navigator.clipboard.writeText(inviteLink);
@@ -79,18 +75,32 @@ export default function MultiplayerLobbyScreen() {
         setTimeout(() => setCopied(false), 2000);
     };
 
-    // Action : L'invité clique sur Rejoindre
+    // 👉 NOUVEAU : Rejoindre avec son pseudo
     const handleJoin = async () => {
         if (!user || !matchId) return;
         setIsJoining(true);
 
-        const success = await joinMatch(matchId, user.id);
+        let guestUsername = 'Joueur Inconnu';
+        try {
+            const { data } = await supabase
+                .from('profiles')
+                .select('username')
+                .eq('id', user.id)
+                .single();
+            if (data?.username) guestUsername = data.username;
+        } catch (e) {}
+
+        const success = await joinMatch(matchId, user.id, guestUsername);
         if (!success) {
-            alert('Impossible de rejoindre ce duel.');
+            alert('Impossible de rejoindre ce salon.');
             setIsJoining(false);
         }
-        // Pas besoin de navigate ici : la mise à jour de la DB va déclencher
-        // le useEffect (Realtime) juste au-dessus pour les DEUX joueurs !
+    };
+
+    // 👉 NOUVEAU : Action exclusive pour l'Hôte
+    const handleStartGame = async () => {
+        if (!matchId) return;
+        await startMatch(matchId);
     };
 
     if (isLoading || !match) {
@@ -101,10 +111,13 @@ export default function MultiplayerLobbyScreen() {
         );
     }
 
+    // Variables d'état dérivées
     const isHost = user?.id === match.host_id;
+    const hasJoined = user ? !!match.players[user.id] : false;
+    const playersList = Object.values(match.players) as PlayerState[];
 
     return (
-        <div className="bg-background text-foreground relative flex min-h-screen flex-col items-center justify-center p-6">
+        <div className="bg-background text-foreground relative flex min-h-screen flex-col items-center p-6 pt-24">
             <Button
                 variant="ghost"
                 onClick={() => navigate('/mode/blindtest')}
@@ -113,50 +126,60 @@ export default function MultiplayerLobbyScreen() {
                 <ArrowLeft className="mr-2 h-5 w-5" /> Quitter
             </Button>
 
-            <div className="animate-in zoom-in-95 flex w-full max-w-md flex-col items-center rounded-3xl border border-white/10 bg-black/40 p-8 shadow-2xl backdrop-blur-md">
-                <Users className="text-secondary mb-6 h-20 w-20 drop-shadow-[0_0_15px_rgba(64,201,255,0.5)]" />
+            <div className="animate-in zoom-in-95 flex w-full max-w-2xl flex-col items-center rounded-3xl border border-white/10 bg-black/40 p-8 shadow-2xl backdrop-blur-md">
+                <Users className="text-secondary mb-4 h-16 w-16 drop-shadow-[0_0_15px_rgba(64,201,255,0.5)]" />
+                <h1 className="font-titre mb-2 text-center text-4xl text-white">
+                    SALON MULTIJOUEUR
+                </h1>
+                <p className="font-texte mb-8 tracking-widest text-white/50 uppercase">
+                    {playersList.length} Joueur{playersList.length > 1 ? 's' : ''} dans le salon
+                </p>
 
-                <h1 className="font-titre mb-2 text-center text-4xl text-white">DUEL EN LIGNE</h1>
+                {/* Lien d'invitation toujours visible en haut */}
+                <div className="mb-8 flex w-full max-w-md items-center gap-2 rounded-xl border border-white/10 bg-white/5 p-2">
+                    <span className="flex-1 truncate pl-2 font-mono text-sm text-white/50">
+                        {window.location.href}
+                    </span>
+                    <Button
+                        onClick={handleCopyLink}
+                        variant={copied ? 'default' : 'secondary'}
+                        className={`shrink-0 ${copied ? 'bg-green-500 hover:bg-green-600' : ''}`}
+                    >
+                        {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                    </Button>
+                </div>
 
-                {isHost ? (
-                    // VUE DE L'HÔTE
-                    <div className="mt-6 flex w-full flex-col items-center">
-                        <p className="font-texte mb-6 text-center text-white/70">
-                            Partage ce lien à ton adversaire. La partie se lancera automatiquement
-                            dès qu'il rejoindra.
-                        </p>
-
-                        <div className="mb-6 flex w-full items-center gap-2 rounded-xl border border-white/10 bg-white/5 p-2">
-                            <span className="flex-1 truncate pl-2 font-mono text-sm text-white/50">
-                                {window.location.href}
+                {/* LA GRILLE DES JOUEURS */}
+                <div className="mb-8 grid w-full grid-cols-2 gap-4 md:grid-cols-3">
+                    {playersList.map((p) => (
+                        <div
+                            key={p.id}
+                            className="relative flex flex-col items-center rounded-xl border border-white/10 bg-white/5 p-4"
+                        >
+                            {p.id === match.host_id && (
+                                <span className="bg-secondary text-secondary-foreground absolute -top-3 rounded-full px-2 py-1 text-[10px] font-bold tracking-wider uppercase">
+                                    Chef
+                                </span>
+                            )}
+                            <UserIcon className="mb-2 h-10 w-10 text-white/50" />
+                            <span className="font-titre w-full truncate text-center text-lg text-white">
+                                {p.username}
                             </span>
-                            <Button
-                                onClick={handleCopyLink}
-                                variant={copied ? 'default' : 'secondary'}
-                                className={`shrink-0 ${copied ? 'bg-green-500 hover:bg-green-600' : ''}`}
-                            >
-                                {copied ? (
-                                    <Check className="h-4 w-4" />
-                                ) : (
-                                    <Copy className="h-4 w-4" />
-                                )}
-                            </Button>
                         </div>
+                    ))}
+                </div>
 
-                        <div className="text-secondary flex animate-pulse items-center gap-3">
-                            <Loader2 className="h-5 w-5 animate-spin" />
-                            <span className="font-texte text-sm tracking-widest uppercase">
-                                En attente de l'adversaire...
-                            </span>
-                        </div>
-                    </div>
-                ) : (
-                    // VUE DE L'INVITÉ
-                    <div className="mt-6 flex w-full flex-col items-center">
-                        <p className="font-texte mb-8 text-center text-white/70">
-                            Tu as été invité(e) à participer à un Blind Test Extrême. Prépare-toi !
-                        </p>
-
+                {/* LES BOUTONS D'ACTION (Selon le rôle) */}
+                <div className="mt-4 w-full max-w-md">
+                    {isHost ? (
+                        <Button
+                            onClick={handleStartGame}
+                            className="font-titre bg-destructive hover:bg-destructive/80 w-full rounded-full px-8 py-6 text-xl text-white shadow-[0_0_30px_rgba(255,42,95,0.5)] transition-all hover:scale-105"
+                        >
+                            <Play className="mr-2 h-6 w-6" />
+                            LANCER LA PARTIE
+                        </Button>
+                    ) : !hasJoined ? (
                         <Button
                             onClick={handleJoin}
                             disabled={isJoining}
@@ -167,10 +190,17 @@ export default function MultiplayerLobbyScreen() {
                             ) : (
                                 <Check className="mr-2 h-6 w-6" />
                             )}
-                            REJOINDRE LE DUEL
+                            REJOINDRE LA PARTIE
                         </Button>
-                    </div>
-                )}
+                    ) : (
+                        <div className="text-secondary flex animate-pulse items-center justify-center gap-3 rounded-full border border-white/10 bg-white/5 p-4">
+                            <Loader2 className="h-5 w-5 animate-spin" />
+                            <span className="font-texte tracking-widest uppercase">
+                                En attente du chef...
+                            </span>
+                        </div>
+                    )}
+                </div>
             </div>
         </div>
     );
