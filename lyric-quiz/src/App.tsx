@@ -11,7 +11,6 @@ import FillyricsGameScreen from './pages/fillyrics/FillyricsGameScreen.tsx';
 import FillyricsLobbyScreen from './pages/fillyrics/FillyricsLobbyScreen.tsx';
 import GlobalSearchScreen from './pages/GlobalSearchScreen.tsx';
 import HubScreen from './pages/hub/HubScreen.tsx';
-import LobbyScreen from './pages/hub/LobbyScreen.tsx';
 import FillyricsExhaustedScreen from './pages/fillyrics/FillyricsExhaustedScreen.tsx';
 import BlindTestLobbyScreen from './pages/blindtest/BlindTestLobbyScreen.tsx';
 import BlindTestGameScreen from './pages/blindtest/BlindTestGameScreen.tsx';
@@ -40,7 +39,6 @@ function App() {
 
             <Routes>
                 <Route path="/" element={<HubScreen />} />
-                <Route path="/mode/:modeId" element={<LobbyScreen />} />
                 <Route path="/mode/:modeId/solo/search" element={<SearchScreen />} />
                 <Route path="/mode/:modeId/solo/play/:songId" element={<GameScreen />} />
 

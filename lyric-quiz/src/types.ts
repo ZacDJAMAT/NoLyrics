@@ -16,6 +16,7 @@ export interface Song {
     album: Album;
     duration: number;
     preview?: string;
+    cachedLyrics?: string; // 👈 NOUVEAU : On stocke les paroles ici
 }
 
 export interface SearchResult {

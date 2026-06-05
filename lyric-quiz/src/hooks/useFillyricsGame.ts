@@ -66,7 +66,10 @@ export const useFillyricsGame = (
             setGameStatus('idle');
 
             try {
-                const rawLyrics = await fetchLyrics(song.artist.name, song.title);
+                // 👉 On cherche d'abord dans le cache en RAM de la playlist.
+                // Si ça n'y est pas (très rare), on fetch en secours (qui utilisera notre cache Supabase) !
+                const rawLyrics =
+                    song.cachedLyrics || (await fetchLyrics(song.artist.name, song.title));
                 if (ignore) return;
                 if (!rawLyrics) {
                     onError('Paroles introuvables.');

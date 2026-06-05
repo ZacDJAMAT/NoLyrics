@@ -13,6 +13,7 @@ import { supabase } from '@/lib/supabase';
 // 👉 NOUVEAUX IMPORTS POUR LA BASE DE DONNÉES
 import { useAuth } from '@/contexts/AuthContext';
 import { getRecentBlindTestSessions, RecentGame } from '@/lib/history';
+import UserMenuButton from '@/components/layout/UserMenuButton.tsx';
 
 export default function BlindTestLobbyScreen() {
     const navigate = useNavigate();
@@ -123,16 +124,25 @@ export default function BlindTestLobbyScreen() {
 
     return (
         <div className="bg-background text-foreground min-h-screen p-6 pb-32">
-            <Button variant="back" onClick={() => navigate('/')} className="font-texte mb-8">
-                <ArrowLeft className="mr-2 h-5 w-5" /> Retour au Hub
-            </Button>
+            <header className="border-border relative mb-8 flex flex-col items-center border-b pb-8">
+                <div className="absolute top-0 left-0 z-20">
+                    <Button
+                        variant="back"
+                        onClick={() => navigate('/')}
+                        className="font-texte px-2 text-base md:px-3 md:text-lg"
+                    >
+                        <ArrowLeft className="h-5 w-5 md:mr-1" />
+                        <span className="hidden sm:inline">Retour au Hub</span>
+                    </Button>
+                </div>
+                <div className="absolute top-0 right-0 z-20">
+                    <UserMenuButton />
+                </div>
 
-            <h1 className="font-titre text-destructive mb-2 text-center text-4xl drop-shadow-[0_0_15px_rgba(255,42,95,0.5)]">
-                BLIND TEST EXTRÊME
-            </h1>
-            <p className="font-texte text-muted-foreground mb-12 text-center">
-                Sélectionne les artistes pour générer ta partie.
-            </p>
+                <h1 className="font-titre titre-neon-primary mt-12 mb-2 text-center text-5xl tracking-widest drop-shadow-[0_0_20px_rgba(232,28,255,0.4)] sm:text-6xl md:mb-4 md:text-8xl">
+                    BLIND TEST
+                </h1>
+            </header>
 
             {/* 👉 AFFICHAGE INTELLIGENT DES SÉLECTIONS RÉCENTES (OU DU CHARGEMENT) */}
             {isLoadingRecent ? (
@@ -142,7 +152,7 @@ export default function BlindTestLobbyScreen() {
             ) : (
                 recentGames.length > 0 && (
                     <div className="animate-in fade-in slide-in-from-top-4 mx-auto mb-12 w-full max-w-7xl duration-500">
-                        <div className="mb-4 flex items-center justify-center gap-2 pl-2 md:justify-start">
+                        <div className="mb-2 flex items-center justify-center gap-2 pl-2 md:justify-start">
                             <Clock className="h-5 w-5 text-white/50" />
                             <h2 className="font-titre text-xl tracking-widest text-white/50 uppercase">
                                 Rejouer une sélection

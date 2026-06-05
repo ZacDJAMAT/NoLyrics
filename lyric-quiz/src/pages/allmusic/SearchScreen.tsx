@@ -54,7 +54,7 @@ export default function SearchScreen() {
         }
     };
 
-    // 2. On prépare l'en-tête spécifique à NAllMusic
+    // 2. On prépare l'en-tête spécifique à ALLyrics
     const headerChildren = (
         <div className="border-border relative mb-8 flex flex-col items-center border-b pb-8">
             <div className="absolute top-0 left-0 z-20">
@@ -72,7 +72,7 @@ export default function SearchScreen() {
             </div>
 
             <h1 className="font-titre titre-neon-primary mt-12 mb-2 text-center text-5xl tracking-widest drop-shadow-[0_0_20px_rgba(232,28,255,0.4)] sm:text-6xl md:mb-4 md:text-8xl">
-                NoLyrics
+                ALLyrics
             </h1>
         </div>
     );

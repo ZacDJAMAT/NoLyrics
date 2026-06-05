@@ -1,5 +1,6 @@
 import { SearchResult, LRCLIBTrack } from '../types';
 import { Song, Artist } from '../types';
+import { supabase } from '@/lib/supabase';
 
 export const searchSongs = async (
     searchQuery: string,
@@ -59,30 +60,85 @@ export const searchArtists = async (
     }
 };
 
-export const fetchLyrics = async (
-    artistName: string,
-    trackTitle: string
-): Promise<string | null> => {
+export const fetchLyrics = async (artist: string, title: string): Promise<string | null> => {
+    // 1. On standardise les noms pour éviter les doublons dus aux majuscules/espaces
+    const cleanArtist = artist.toLowerCase().trim();
+    const cleanTitle = title.toLowerCase().trim();
+
     try {
-        const searchQuery = `${artistName} ${trackTitle}`;
-        const response = await fetch(
-            `https://lrclib.net/api/search?q=${encodeURIComponent(searchQuery)}`
-        );
-        if (!response.ok) throw new Error('Erreur réseau LRCLIB');
+        // ==========================================
+        // ⚡ PHASE 1 : RECHERCHE DANS NOTRE CACHE (Ultra-Rapide)
+        // ==========================================
+        const { data: cachedData, error: cacheError } = await supabase
+            .from('lyrics_cache')
+            .select('has_lyrics, lyrics_text')
+            .eq('artist_name', cleanArtist)
+            .eq('title', cleanTitle)
+            .single();
 
-        const data: LRCLIBTrack[] = await response.json();
+        if (!cacheError && cachedData) {
+            // Si on a déjà cherché cette musique et qu'elle n'a PAS de paroles
+            // on bloque instantanément la recherche pour faire gagner du temps à l'algorithme !
+            if (!cachedData.has_lyrics) {
+                console.log(`⚡ [Cache Hit] ${artist} - ${title} : Rejeté (Instrumental)`);
+                return null;
+            }
 
-        const trackWithLyrics = data.find(
-            (track) => track.plainLyrics && track.plainLyrics.trim() !== ''
-        );
-
-        if (!trackWithLyrics || !trackWithLyrics.plainLyrics) {
-            return null;
+            // Si elle a des paroles, on les sert instantanément !
+            console.log(`⚡ [Cache Hit] ${artist} - ${title} : Paroles trouvées !`);
+            return cachedData.lyrics_text;
         }
 
-        return trackWithLyrics.plainLyrics;
-    } catch {
-        throw new Error('Erreur de connexion lors de la récupération des paroles.');
+        // ==========================================
+        // 🌍 PHASE 2 : RECHERCHE API EXTERNE (Si pas dans le cache)
+        // ==========================================
+        console.log(`🌍 [API Fetch] Recherche externe pour ${artist} - ${title}...`);
+
+        // (Ici j'utilise LRCLIB par défaut car c'est la meilleure pour les paroles synchronisées,
+        // tu peux adapter avec ton API exacte si tu utilises OVHcs ou autre)
+        const query = `${artist} ${title}`;
+        const url = `https://lrclib.net/api/search?q=${encodeURIComponent(query)}`;
+        const response = await fetch(url);
+
+        if (!response.ok) throw new Error('API externe indisponible');
+        const data = await response.json();
+
+        let foundLyrics: string | null = null;
+
+        if (data && data.length > 0) {
+            // On privilégie les paroles synchronisées, sinon on prend le texte brut
+            const bestMatch = data.find((t: any) => t.syncedLyrics) || data[0];
+            foundLyrics = bestMatch.syncedLyrics || bestMatch.plainLyrics || null;
+        }
+
+        // ==========================================
+        // 💾 PHASE 3 : SAUVEGARDE DANS LE CACHE
+        // ==========================================
+        const hasLyrics = !!(foundLyrics && foundLyrics.trim().length > 50);
+
+        // On lance la sauvegarde en tâche de fond (sans 'await') pour ne pas ralentir le joueur
+        supabase
+            .from('lyrics_cache')
+            .insert([
+                {
+                    artist_name: cleanArtist,
+                    title: cleanTitle,
+                    has_lyrics: hasLyrics,
+                    lyrics_text: hasLyrics ? foundLyrics : null,
+                },
+            ])
+            .then(({ error }) => {
+                // On ignore le code 23505 (Violation de contrainte Unique) car ça veut juste dire
+                // que quelqu'un d'autre a mis en cache la musique en même temps
+                if (error && error.code !== '23505') {
+                    console.error('Erreur de mise en cache Supabase:', error);
+                }
+            });
+
+        return hasLyrics ? foundLyrics : null;
+    } catch (error) {
+        console.error(`Erreur fetchLyrics (${artist} - ${title}):`, error);
+        return null;
     }
 };
 

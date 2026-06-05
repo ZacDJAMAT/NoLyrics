@@ -120,8 +120,14 @@ export const useFillyricsPlaylist = (initialSelection: SelectionItem[], reloadKe
                 // On vérifie les paroles pour le MEILLEUR candidat
                 const rawLyrics = await fetchLyrics(bestCandidate.artist.name, bestCandidate.title);
                 if (rawLyrics && rawLyrics.trim().length > 50) {
-                    newTracks.push(bestCandidate);
-                    loadedSongIds.current.add(bestCandidate.id); // On la marque comme utilisée
+                    // 👉 L'ASTUCE EST ICI : On injecte les paroles dans l'objet !
+                    const songWithLyrics: Song = {
+                        ...bestCandidate,
+                        cachedLyrics: rawLyrics,
+                    };
+
+                    newTracks.push(songWithLyrics); // On pousse l'objet enrichi
+                    loadedSongIds.current.add(bestCandidate.id);
 
                     const artistIdStr = bestCandidate.artist.id.toString();
 

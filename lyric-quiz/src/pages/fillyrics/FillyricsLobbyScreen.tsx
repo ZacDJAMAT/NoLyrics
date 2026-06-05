@@ -252,9 +252,13 @@ export default function FillyricsLobbyScreen() {
                     </motion.div>
                 )}
             </AnimatePresence>
-            <header className="border-border relative mb-12 flex flex-col items-center border-b pb-8">
+            <header className="border-border relative mb-8 flex flex-col items-center border-b pb-8">
                 <div className="absolute top-0 left-0 z-20">
-                    <Button variant="back" onClick={() => navigate('/')} className="font-texte">
+                    <Button
+                        variant="back"
+                        onClick={() => navigate('/')}
+                        className="font-texte px-2 text-base md:px-3 md:text-lg"
+                    >
                         <ArrowLeft className="h-5 w-5 md:mr-1" />
                         <span className="hidden sm:inline">Retour au Hub</span>
                     </Button>
@@ -263,12 +267,9 @@ export default function FillyricsLobbyScreen() {
                     <UserMenuButton />
                 </div>
 
-                <h1 className="font-titre titre-neon-secondary mt-12 mb-2 text-center text-5xl tracking-widest drop-shadow-[0_0_20px_rgba(64,201,255,0.4)] md:text-6xl">
-                    FILLYRICS
+                <h1 className="font-titre titre-neon-primary mt-12 mb-2 text-center text-5xl tracking-widest drop-shadow-[0_0_20px_rgba(232,28,255,0.4)] sm:text-6xl md:mb-4 md:text-8xl">
+                    FILLyrics
                 </h1>
-                <p className="text-muted-foreground font-texte max-w-lg text-center text-lg md:text-xl">
-                    Sélectionne tes artistes préférés pour lancer ta session de survie !
-                </p>
             </header>
 
             <main>
