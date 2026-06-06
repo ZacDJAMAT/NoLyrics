@@ -13,10 +13,10 @@ Pour ce projet, la volonté principale était d'explorer de nouvelles technologi
 
 ### Backend et Base de données : Supabase
 Le choix de passer par Supabase plutôt qu'une solution 100% locale repose sur la stabilité et le confort de cette solution. Sur plusieurs points comme le multijoueurs, l'authentification et d'autres, Supabase a permis une grande facilitation.
-
+![SchemaBDD.png](Images/SchemaBDD.png)
 ## Utilisation de l'Intelligence Artificielle 👀
 
-L'intelligence artificielle a été utilisée sur plusieurs aspects de ce projet. Elle m'a aidé à me décider pour certaines, les technologies adaptées au projet. Elle a permis la création de composants graphiques et d'animations via Framer Motion. Étant dans un nouvel environnement, elle a permis l'apprentissage du fonctionnement de différents outils comme vercel ou supabase.
+L'intelligence artificielle a été utilisée sur plusieurs aspects de ce projet. Elle m'a aidé à me décider à choisir pour certaines, les technologies adaptées au projet. Elle a permis la création de composants graphiques et d'animations via Framer Motion. Étant dans un nouvel environnement, elle a permis l'apprentissage du fonctionnement de différents outils comme vercel ou supabase.
 
 Pour la vision du produit, les règles du jeu et l'UX globale sont restées des choix humains.
 
