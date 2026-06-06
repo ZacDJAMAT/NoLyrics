@@ -1,6 +1,6 @@
 # Nolyrics
 
-Nolyrics est une application web interactive proposant plusieurs modes de jeux musicaux (ALLyrics, FILLyrics, et un mode Blind Test multijoueur). L'objectif de ce projet était dans un premier temps pour répondre à un besoin personnel (ALLyrics). Puis il s'est developpé en me permettant d'explorer une stack technique nouvelle.
+Nolyrics est une application web interactive proposant plusieurs modes de jeux musicaux (ALLyrics, FILLyrics, et un mode Blind Test multijoueur). L'objectif de ce projet était dans un premier temps pour répondre à un besoin personnel (ALLyrics). Puis, il s'est developpé en me permettant d'explorer une stack technique nouvelle.
 
 ## Architecture et Choix Techniques
 
@@ -23,3 +23,4 @@ Pour la vision du produit, les règles du jeu et l'UX globale sont restées des 
 ## Accès
 
 Il vous suffit d'accéder à l'url suivante : https://nolyrics.vercel.app/ (En priant pour que la BDD soit encore UP 🙏)
+Pas de guide d'utilisation, je laisse l'expérience utilisateur, si je l'ai bien faite, faire le travail.
