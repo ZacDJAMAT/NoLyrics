@@ -1,4 +1,4 @@
-import { motion, AnimatePresence } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import { AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
@@ -19,7 +19,6 @@ export default function ExtractionModal({ isOpen, onClose, onConfirm }: Extracti
                         exit={{ opacity: 0, scale: 0.9, y: 20 }}
                         className="border-destructive w-full max-w-md overflow-hidden rounded-2xl border bg-black shadow-[0_0_50px_rgba(255,42,95,0.4)]"
                     >
-                        {/* Bandeau d'alerte type chantier */}
                         <div className="h-3 w-full bg-[repeating-linear-gradient(45deg,#ef4444_0,#ef4444_10px,#000_10px,#000_20px)]" />
 
                         <div className="flex flex-col items-center p-8 text-center">

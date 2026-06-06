@@ -1,6 +1,5 @@
-import { ReactNode } from 'react';
-import { Word, GameStatus } from '@/types';
-import { memo } from 'react';
+import { memo, ReactNode } from 'react';
+import { GameStatus, Word } from '@/types';
 
 interface LyricsGridProps {
     lyricsData: Word[][] | null;
@@ -60,26 +59,22 @@ function LyricsGrid({
                             const isContextWord = word.isHidden === false;
                             const isUserFoundWord = word.isFound && word.isHidden !== false;
 
-                            // 👉 NOUVEAU : Est-ce que c'est le mot qu'on est en train de taper ?
                             const isActiveTarget =
                                 activeWordCoords?.l === lineIndex &&
                                 activeWordCoords?.w === wordIndex &&
                                 gameStatus === 'playing';
 
-                            // 1. LE MOT ACTIF (IN-LINE)
                             if (isActiveTarget) {
                                 return (
                                     <span
                                         key={wordIndex}
                                         className="bg-secondary/10 text-secondary border-secondary inline-block min-w-[40px] animate-pulse rounded border-b-2 px-2 py-0.5 text-center font-bold shadow-[0_0_15px_rgba(64,201,255,0.3)] md:py-1"
                                     >
-                                        {/* On affiche ce que le joueur tape, ou le motif vide par défaut */}
                                         {currentInput || '_'.repeat(word.original.length)}
                                     </span>
                                 );
                             }
 
-                            // 2. MOTS DE CONTEXTE
                             if (isContextWord) {
                                 return (
                                     <span
@@ -91,7 +86,6 @@ function LyricsGrid({
                                 );
                             }
 
-                            // 3. MOTS TROUVÉS PAR LE JOUEUR
                             if (isUserFoundWord) {
                                 const isLastFound =
                                     word.normalized === lastFoundWord && gameStatus === 'playing';
@@ -105,7 +99,6 @@ function LyricsGrid({
                                 );
                             }
 
-                            // 4. FIN DE PARTIE (Mots Ratés)
                             if (gameStatus === 'lost' || gameStatus === 'won') {
                                 return (
                                     <span
@@ -117,7 +110,6 @@ function LyricsGrid({
                                 );
                             }
 
-                            // 5. MOTS CACHÉS (Trous standards)
                             return (
                                 <span
                                     key={wordIndex}

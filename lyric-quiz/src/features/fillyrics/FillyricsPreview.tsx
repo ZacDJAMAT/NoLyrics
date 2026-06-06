@@ -1,6 +1,6 @@
-import { motion, AnimatePresence, PanInfo } from 'framer-motion';
+import { AnimatePresence, motion, PanInfo } from 'framer-motion';
 import { Button } from '@/components/ui/button';
-import { Play, ChevronUp, Timer, ChevronDown, Loader2 } from 'lucide-react';
+import { ChevronDown, ChevronUp, Loader2, Play, Timer } from 'lucide-react';
 import { ContractIcon } from '@/components/icons/ContractIcon';
 import { Song } from '@/types';
 
@@ -27,21 +27,18 @@ export default function FillyricsPreview({
     onTriggerNext,
     onPlay,
 }: FillyricsPreviewProps) {
-    // Le swipe vertical pour passer la musique
     const handleSwipeSkip = (_e: any, info: PanInfo) => {
         if (info.offset.y < -50 && !isExtractionModalOpen) onTriggerNext();
     };
 
     return (
         <div className="bg-background text-foreground relative flex min-h-screen flex-col items-center justify-center overflow-hidden">
-            {/* Arrière-plan flouté */}
             <div
                 className="absolute inset-0 z-0 scale-110 transform-gpu bg-cover bg-center bg-no-repeat opacity-40 blur-2xl transition-all duration-700"
                 style={{ backgroundImage: `url(${currentSong.album.cover_xl})` }}
             />
             <div className="absolute inset-0 z-0 bg-black/60" />
 
-            {/* HUD (Contrats + Chrono) */}
             <div className="absolute top-6 z-30 flex w-full max-w-xl items-center justify-between px-6">
                 <div className="mt-2 flex gap-1.5">
                     {[...Array(5)].map((_, i) => {
@@ -70,12 +67,10 @@ export default function FillyricsPreview({
                 </div>
             </div>
 
-            {/* Audio natif */}
             {currentSong.preview && !isExtractionModalOpen && (
                 <audio ref={audioRef} src={currentSong.preview} autoPlay loop />
             )}
 
-            {/* Zone centrale interactive */}
             <div className="z-10 mt-8 flex w-full max-w-md flex-col items-center px-4">
                 <div className="relative flex w-full justify-center">
                     <AnimatePresence mode="wait">
@@ -104,7 +99,6 @@ export default function FillyricsPreview({
                         </motion.div>
                     </AnimatePresence>
 
-                    {/* Bouton de saut (Fallback au Swipe) */}
                     <div className="absolute top-32 right-0 z-30 -translate-y-1/2 sm:-right-4 md:top-40">
                         <Button
                             onClick={onTriggerNext}
@@ -132,7 +126,6 @@ export default function FillyricsPreview({
                     </span>
                 </motion.div>
 
-                {/* Bouton JOUER */}
                 <div className="z-20 flex w-full gap-4">
                     <Button
                         onClick={onPlay}

@@ -1,13 +1,14 @@
-import * as React from "react"
-import { cva, type VariantProps } from "class-variance-authority"
-import { cn } from "@/lib/utils.ts"
+import * as React from 'react';
+import { cva, type VariantProps } from 'class-variance-authority';
+import { cn } from '@/lib/utils.ts';
 
 const inputVariants = cva(
-    "flex w-full outline-none focus:outline-none ring-0 transition-[box-shadow,background-color,border-color] duration-300 file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50",
+    'flex w-full outline-none focus:outline-none ring-0 transition-[box-shadow,background-color,border-color] duration-300 file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50',
     {
         variants: {
             variant: {
-                default: "h-9 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm focus:ring-1 focus:ring-ring",
+                default:
+                    'h-9 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm focus:ring-1 focus:ring-ring',
 
                 glass: `
           bg-white/10 text-foreground placeholder:text-muted-foreground/50 shadow-[inset_0_2px_8px_rgba(0,0,0,0.3)]
@@ -17,14 +18,13 @@ const inputVariants = cva(
             },
         },
         defaultVariants: {
-            variant: "default",
+            variant: 'default',
         },
     }
-)
+);
 
 export interface InputProps
-    extends React.InputHTMLAttributes<HTMLInputElement>,
-        VariantProps<typeof inputVariants> {}
+    extends React.InputHTMLAttributes<HTMLInputElement>, VariantProps<typeof inputVariants> {}
 
 const Input = React.forwardRef<HTMLInputElement, InputProps>(
     ({ className, variant, type, ...props }, ref) => {
@@ -35,9 +35,9 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
                 ref={ref}
                 {...props}
             />
-        )
+        );
     }
-)
-Input.displayName = "Input"
+);
+Input.displayName = 'Input';
 
-export { Input }
+export { Input };

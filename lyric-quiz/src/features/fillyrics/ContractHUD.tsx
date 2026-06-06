@@ -1,5 +1,5 @@
-import { useState, useEffect, memo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { memo, useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { ContractIcon } from '@/components/icons/ContractIcon';
 import { CheckCircle2 } from 'lucide-react';
 
@@ -18,27 +18,21 @@ const ContractHUD = ({
     thresholdPercent,
     isSecured,
 }: ContractHUDProps) => {
-    // 👉 1. LA MÉMOIRE INTERNE DE FIGEAGE
-    // Le composant retient le pourcentage exact de brûlure au moment où le contrat est sécurisé
     const [frozenBurnPercent, setFrozenBurnPercent] = useState<number | null>(null);
 
     useEffect(() => {
         if (isSecured && frozenBurnPercent === null) {
-            // Clic ! On prend en photo l'état exact de consumation actuel
             setFrozenBurnPercent(Math.max(0, Math.min(100, 100 - (timeLeft / maxTime) * 100)));
         } else if (!isSecured && frozenBurnPercent !== null) {
-            // On réinitialise la mémoire quand on passe à un nouveau round (isSecured redevient faux)
             setFrozenBurnPercent(null);
         }
     }, [isSecured, timeLeft, maxTime, frozenBurnPercent]);
 
-    // On utilise la mémoire figée si elle existe, sinon on suit le temps réel
     const burnPercentage =
         isSecured && frozenBurnPercent !== null
             ? frozenBurnPercent
             : Math.max(0, Math.min(100, 100 - (timeLeft / maxTime) * 100));
 
-    // 👉 2. LE CERCLE AGRANDI (Radius 130)
     const radius = 140;
     const circumference = 2 * Math.PI * radius;
 
@@ -54,9 +48,7 @@ const ContractHUD = ({
 
     return (
         <div className="relative mb-8 flex scale-[0.8] flex-col items-center justify-center p-8">
-            {/* --- LE CERCLE DE PROGRESSION / TEMPS --- */}
             <div className="absolute inset-0 flex items-center justify-center">
-                {/* On agrandit la zone SVG (280x320) pour laisser la place au rayon de 130 */}
                 <svg
                     width="280"
                     height="320"
@@ -90,7 +82,6 @@ const ContractHUD = ({
                 </svg>
             </div>
 
-            {/* --- L'ICÔNE DU CONTRAT ET LA FLAMME --- */}
             <div className="relative z-10 flex h-[140px] w-[100px] items-center justify-center">
                 <div className="absolute inset-0 opacity-10">
                     <ContractIcon className="h-full w-full grayscale" />
@@ -118,7 +109,6 @@ const ContractHUD = ({
                 )}
             </div>
 
-            {/* --- LE TEXTE (UNIQUEMENT POUR LA SÉCURISATION) --- */}
             <div className="absolute -bottom-8 flex flex-col items-center gap-2">
                 <AnimatePresence>
                     {isSecured && (

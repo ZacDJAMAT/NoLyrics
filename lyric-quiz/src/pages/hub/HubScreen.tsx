@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import UserMenuButton from '../../components/layout/UserMenuButton.tsx';
 
-// Les Icônes SVG Personnalisées
 import AscensionIcon from '@/components/icons/MarathonIcon.tsx';
 import SurvivalIcon from '@/components/icons/SurvivalIcon';
 import BuzzerIcon from '@/components/icons/BuzzerIcon';
@@ -10,18 +9,14 @@ import BuzzerIcon from '@/components/icons/BuzzerIcon';
 export default function HubScreen() {
     const navigate = useNavigate();
 
-    // --- ÉTATS D'ANIMATION ALLYRICS ---
     const [alAnimState, setAlAnimState] = useState<'idle' | 'typing' | 'found' | 'fading'>('idle');
     const [typedText, setTypedText] = useState('');
     const targetWord = 'ALLyrics';
 
-    // --- ÉTATS D'ANIMATION FILLYRICS (Simplifié) ---
     const [filAnimState, setFilAnimState] = useState<'idle' | 'impact' | 'fading'>('idle');
 
-    // --- ÉTATS D'ANIMATION BLINDLYRICS (Simplifié) ---
     const [btAnimState, setBtAnimState] = useState<'idle' | 'ready' | 'smash' | 'fading'>('idle');
 
-    // 1. GESTION DU CLIC : ALLYRICS (Le Marathon)
     const handleAllyricsClick = (e: React.MouseEvent) => {
         e.preventDefault();
         setAlAnimState('typing');
@@ -39,32 +34,26 @@ export default function HubScreen() {
         }, 100);
     };
 
-    // 2. GESTION DU CLIC : FILLYRICS (L'Impact Direct)
     const handleFillyricsClick = (e: React.MouseEvent) => {
         e.preventDefault();
-        // On affiche directement le tampon !
+
         setFilAnimState('impact');
         setTimeout(() => setFilAnimState('fading'), 800);
         setTimeout(() => navigate('/mode/fillyrics'), 1200);
     };
 
-    // 3. GESTION DU CLIC : BLINDLYRICS (Le Buzzer Épuré)
     const handleBlindTestClick = (e: React.MouseEvent) => {
         e.preventDefault();
         setBtAnimState('ready');
 
-        // Le bouton apparaît, puis est frappé
         setTimeout(() => setBtAnimState('smash'), 400);
-        // Au lieu du glitch, on fait juste disparaître l'animation proprement
+
         setTimeout(() => setBtAnimState('fading'), 800);
         setTimeout(() => navigate('/mode/blindtest'), 1200);
     };
 
     return (
         <>
-            {/* ========================================================= */}
-            {/* 🌬️ OVERLAY D'ANIMATION : ALLYRICS */}
-            {/* ========================================================= */}
             {alAnimState !== 'idle' && (
                 <div
                     className={`fixed inset-0 z-50 flex items-center justify-center transition-colors duration-700 ${alAnimState === 'fading' ? 'bg-background' : 'bg-background/90 backdrop-blur-sm'}`}
@@ -93,9 +82,6 @@ export default function HubScreen() {
                 </div>
             )}
 
-            {/* ========================================================= */}
-            {/* 💥 OVERLAY D'ANIMATION : FILLYRICS (Épuré) */}
-            {/* ========================================================= */}
             {filAnimState !== 'idle' && (
                 <div
                     className={`fixed inset-0 z-50 flex items-center justify-center overflow-hidden transition-colors duration-500 ${filAnimState === 'fading' ? 'bg-background' : 'bg-background/90 backdrop-blur-sm'}`}
@@ -120,21 +106,16 @@ export default function HubScreen() {
                 </div>
             )}
 
-            {/* ========================================================= */}
-            {/* 🚨 OVERLAY D'ANIMATION : BLINDLYRICS (Buzzer Épuré) */}
-            {/* ========================================================= */}
             {btAnimState !== 'idle' && (
                 <div
                     className={`bg-background/95 fixed inset-0 z-50 flex items-center justify-center overflow-hidden backdrop-blur-md transition-colors duration-200`}
                 >
-                    {/* Le Buzzer Central Uniquement */}
                     <div
                         className={`z-10 flex flex-col items-center justify-center transition-all duration-100 ease-out ${btAnimState === 'smash' || btAnimState === 'fading' ? 'translate-y-8 scale-95' : 'scale-100'} ${btAnimState === 'fading' ? 'scale-[1.5] opacity-0 duration-500' : 'opacity-100'}`}
                     >
                         <div className="relative flex items-center justify-center">
-                            {/* Socle du buzzer */}
                             <div className="absolute top-10 h-16 w-56 rounded-[100%] border-b-8 border-zinc-950 bg-zinc-900 shadow-2xl" />
-                            {/* Dôme Rouge */}
+
                             <div
                                 className={`bg-destructive relative mx-auto w-40 rounded-t-[100px] rounded-b-[20px] shadow-[inset_0_-10px_20px_rgba(0,0,0,0.5),_0_0_30px_rgba(255,42,95,0.8)] transition-all duration-75 ${btAnimState === 'smash' || btAnimState === 'fading' ? 'h-8 translate-y-6' : 'h-24 translate-y-0'}`}
                             />
@@ -143,9 +124,6 @@ export default function HubScreen() {
                 </div>
             )}
 
-            {/* ========================================================= */}
-            {/* 🏠 LE RESTE DE LA PAGE HUB STANDARD */}
-            {/* ========================================================= */}
             <div className="bg-background text-foreground selection:bg-primary selection:text-primary-foreground relative flex min-h-screen flex-col items-center justify-center overflow-hidden p-4 font-sans md:p-6">
                 <div className="absolute top-4 right-4 z-20 flex items-center gap-3 md:top-6 md:right-6 md:gap-4">
                     <UserMenuButton />
@@ -160,7 +138,6 @@ export default function HubScreen() {
                     </h1>
 
                     <div className="grid w-full max-w-5xl grid-cols-1 gap-6 md:grid-cols-3 md:gap-8">
-                        {/* CARTE 1 : ALLyrics */}
                         <a
                             href="/mode/allyrics/solo/search"
                             onClick={handleAllyricsClick}
@@ -189,7 +166,6 @@ export default function HubScreen() {
                             </div>
                         </a>
 
-                        {/* CARTE 2 : FILLyrics */}
                         <a
                             href="/mode/fillyrics"
                             onClick={handleFillyricsClick}
@@ -218,7 +194,6 @@ export default function HubScreen() {
                             </div>
                         </a>
 
-                        {/* CARTE 3 : BLINDLyrics */}
                         <a
                             href="/mode/blindtest"
                             onClick={handleBlindTestClick}

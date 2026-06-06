@@ -1,16 +1,16 @@
-import { useLocation, useNavigate, Navigate } from 'react-router-dom';
-import { useState, useEffect, useRef } from 'react';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
     ArrowLeft,
-    Play,
-    Loader2,
-    SkipForward,
     CheckCircle2,
-    XCircle,
     Heart,
+    Loader2,
+    Play,
+    SkipForward,
     Timer,
     Trophy,
+    XCircle,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { saveBlindTestResult, saveBlindTestSession } from '@/lib/history';
@@ -41,7 +41,6 @@ export default function BlindTestGameScreen() {
         }
     }, [user, sessionId, selection]);
 
-    // 👉 NOUVEAU : Un verrou pour s'assurer de ne faire l'auto-play qu'une seule fois par round
     const hasAutoPlayed = useRef(false);
 
     if (!selection || selection.length === 0) {
@@ -51,12 +50,10 @@ export default function BlindTestGameScreen() {
     const { playlist, currentSong, isLoading, error, nextRound, currentRoundIndex } =
         useBlindTestPlaylist(selection);
 
-    // 2. Initialisation de l'Audio
     const { isReady, isPlaying, playSnippet, hasError } = useBlindTestAudio(
         currentSong?.preview || null
     );
 
-    // 3. Initialisation du Moteur de Jeu
     const {
         lives,
         score,
@@ -73,13 +70,13 @@ export default function BlindTestGameScreen() {
     useEffect(() => {
         if (isReady && !hasError && roundStatus === 'playing' && !hasAutoPlayed.current) {
             hasAutoPlayed.current = true;
-            playSnippet(1500); // On lance toujours 1500ms au démarrage
+            playSnippet(1500);
         }
     }, [isReady, hasError, roundStatus, playSnippet]);
 
     const handleHintClick = () => {
-        useHint(); // Met à jour le cerveau (+1 indice, le score, etc.)
-        playSnippet(currentDurationMs + 500); // Lance le son immédiatement avec la NOUVELLE durée
+        useHint();
+        playSnippet(currentDurationMs + 500);
     };
 
     const handleGuess = (selectedSong: Song) => {
@@ -103,7 +100,6 @@ export default function BlindTestGameScreen() {
         }
     };
 
-    // 🤖 NOUVEAU : L'Auto-play intelligent
     useEffect(() => {
         if (isReady && !hasError && roundStatus === 'playing' && !hasAutoPlayed.current) {
             hasAutoPlayed.current = true;
@@ -111,13 +107,11 @@ export default function BlindTestGameScreen() {
         }
     }, [isReady, hasError, roundStatus, currentDurationMs, playSnippet]);
 
-    // Sauvegarde en Base de Données à la fin du round
     useEffect(() => {
         if (roundStatus !== 'playing' && currentSong && !hasSavedRound.current) {
             hasSavedRound.current = true;
             const pointsEarned = roundStatus === 'won' ? 500 - hintsUsed * 50 : 0;
 
-            // 🔍 On retrouve la belle image de l'artiste depuis notre sélection initiale
             const artistSelection = selection.find(
                 (s: any) => s.id === currentSong.artist.id.toString()
             );
@@ -133,8 +127,8 @@ export default function BlindTestGameScreen() {
                 roundStatus,
                 timeLeft,
                 pointsEarned,
-                currentSong.artist.id.toString(), // 👈 NOUVEAU : ID de l'artiste
-                artistImage // 👈 NOUVEAU : Image de l'artiste
+                currentSong.artist.id.toString(),
+                artistImage
             );
         }
     }, [
@@ -186,7 +180,6 @@ export default function BlindTestGameScreen() {
                         {lives > 0 ? 'Tu as survécu à la playlist !' : "Tu n'as plus de vies..."}
                     </p>
 
-                    {/* Bloc de statistiques */}
                     <div className="mb-8 w-full rounded-2xl border border-white/10 bg-white/5 p-6">
                         <div className="mb-4 flex flex-col items-center justify-center">
                             <span className="font-texte mb-1 text-sm tracking-widest text-white/50 uppercase">
@@ -244,7 +237,6 @@ export default function BlindTestGameScreen() {
 
     return (
         <div className="bg-background text-foreground relative flex min-h-screen flex-col items-center p-6 pt-24">
-            {/* HUD (Affichage Tête Haute) */}
             <div className="absolute top-6 right-6 left-6 z-50 flex items-start justify-between">
                 <Button
                     variant="ghost"
@@ -255,7 +247,6 @@ export default function BlindTestGameScreen() {
                 </Button>
 
                 <div className="flex flex-col items-end gap-2">
-                    {/* 👉 NOUVEAU : 5 Vies au lieu de 3 */}
                     <div className="flex gap-1">
                         {[1, 2, 3, 4, 5].map((life) => (
                             <Heart
@@ -264,14 +255,13 @@ export default function BlindTestGameScreen() {
                             />
                         ))}
                     </div>
-                    {/* Le Score */}
+
                     <div className="font-titre text-2xl text-white drop-shadow-md">
                         {score} <span className="text-sm text-white/50">pts</span>
                     </div>
                 </div>
             </div>
 
-            {/* EN-TÊTE FIXE : Compteur Audio et Temps */}
             <div className="mb-6 flex w-full shrink-0 flex-col items-center">
                 <div
                     className={`font-titre mb-2 flex items-center gap-4 text-6xl transition-colors md:text-7xl ${timeLeft <= 5 && roundStatus === 'playing' ? 'animate-pulse text-orange-500' : 'text-destructive drop-shadow-[0_0_20px_rgba(255,42,95,0.5)]'}`}
@@ -283,16 +273,12 @@ export default function BlindTestGameScreen() {
                     Piste {currentRoundIndex + 1} / {playlist.length}
                 </p>
 
-                {/* 👉 NOUVEL AFFICHAGE DES CONTRÔLES : Positionnement Relatif */}
                 <div className="relative mb-4">
-                    {/* Anneau de lecture dynamique */}
                     {isPlaying && (
                         <div className="border-destructive absolute -inset-4 animate-ping rounded-full border-2 opacity-50" />
                     )}
 
-                    {/* Gros Bouton Play Central */}
                     <Button
-                        // On passe la durée actuelle (1500, 2000...) au moteur !
                         onClick={() =>
                             hasError ? handleNextRound() : playSnippet(currentDurationMs)
                         }
@@ -312,11 +298,10 @@ export default function BlindTestGameScreen() {
                         )}
                     </Button>
 
-                    {/* 👉 NOUVEAU BOUTON : Positionnement Absolu en haut à droite */}
                     <Button
                         variant="outline"
                         size="sm"
-                        onClick={handleHintClick} // 👈 ICI : On appelle notre nouvelle fonction combinée
+                        onClick={handleHintClick}
                         disabled={
                             hintsUsed >= 5 || roundStatus !== 'playing' || hasError || isPlaying
                         }
@@ -325,11 +310,8 @@ export default function BlindTestGameScreen() {
                         <span className="font-texte text-xs font-bold">+0.5s</span>
                     </Button>
                 </div>
-
-                {/* Plus d'autre texte descriptif ici */}
             </div>
 
-            {/* ZONE INTERACTIVE */}
             <div className="flex w-full max-w-3xl flex-1 flex-col items-center">
                 {roundStatus === 'playing' ? (
                     <div className="animate-in fade-in slide-in-from-bottom-4 w-full duration-500">

@@ -1,18 +1,18 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { GameStatus } from '@/types.ts';
 import { Input } from '../../components/ui/input.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Popover, PopoverContent, PopoverTrigger } from '../../components/ui/popover.tsx';
 import {
-    Settings,
-    AlignLeft,
     AlignCenter,
+    AlignLeft,
     AlignRight,
-    Lightbulb,
     Flag,
+    Lightbulb,
     RotateCcw,
-    TimerOff,
+    Settings,
     SkipForward,
+    TimerOff,
 } from 'lucide-react';
 
 interface FloatingWord {
@@ -41,7 +41,7 @@ interface ScoreBoardProps {
     onDisableTimer: () => void;
     isTimerDisabled: boolean;
     gameMode?: 'allmusic' | 'fillyrics';
-    scorePoints?: number; // 👈 AJOUT
+    scorePoints?: number;
 }
 
 export default function ScoreBoard({
@@ -119,7 +119,6 @@ export default function ScoreBoard({
                 <div className="flex h-8 items-center gap-1 border-l border-white/10 pl-1.5 transition-all duration-500 ease-out md:h-10 md:gap-2 md:pl-4">
                     <div className="flex items-center gap-2">
                         {gameMode === 'fillyrics' ? (
-                            // 👉 BOUTON SKIP
                             <Button
                                 variant="outline"
                                 size="icon"
@@ -134,7 +133,6 @@ export default function ScoreBoard({
                                 />
                             </Button>
                         ) : (
-                            // 👉 BOUTON REGLAGES (AllMusic)
                             <Popover>
                                 <PopoverTrigger asChild>
                                     <Button

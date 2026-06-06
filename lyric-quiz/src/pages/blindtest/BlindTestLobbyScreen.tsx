@@ -1,7 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Play, Clock, Loader2, Users } from 'lucide-react';
+import { ArrowLeft, Clock, Loader2, Play, Users } from 'lucide-react';
 import SharedSearch from '@/components/shared/SharedSearch';
 import ArtistCard from '@/components/shared/ArtistCard';
 import { Artist } from '@/types';
@@ -10,7 +10,6 @@ import { createMatch } from '@/lib/multiplayer';
 import { getArtistTopTracks } from '@/utils/api';
 import { supabase } from '@/lib/supabase';
 
-// 👉 NOUVEAUX IMPORTS POUR LA BASE DE DONNÉES
 import { useAuth } from '@/contexts/AuthContext';
 import { getRecentBlindTestSessions, RecentGame } from '@/lib/history';
 import UserMenuButton from '@/components/layout/UserMenuButton.tsx';
@@ -20,26 +19,22 @@ export default function BlindTestLobbyScreen() {
     const { user } = useAuth();
     const [selection, setSelection] = useState<SelectionItem[]>([]);
 
-    // 👉 NOUVEAUX ÉTATS POUR SUPABASE
     const [recentGames, setRecentGames] = useState<RecentGame[]>([]);
     const [isLoadingRecent, setIsLoadingRecent] = useState(true);
-    // État pour le bouton de chargement multijoueur
+
     const [isCreatingMatch, setIsCreatingMatch] = useState(false);
 
-    // 👉 NOUVELLE FONCTION : Pré-générer la playlist et créer le duel
     const handleCreateMultiplayerMatch = async (finalSelection: SelectionItem[]) => {
         if (!user) return;
         setIsCreatingMatch(true);
 
         try {
-            // 1. Récupérer les musiques de l'API (comme le fait le mode solo en coulisses)
             const artists = finalSelection.filter((item) => item.type === 'artist');
             const artistIds = artists.map((a) => a.data.id);
             const tracksArrays = await Promise.all(
                 artistIds.map((id) => getArtistTopTracks(id, 50))
             );
 
-            // 2. Filtrer les musiques valides
             const validTracks = tracksArrays
                 .flat()
                 .filter((track) => track.preview && track.preview.trim() !== '');
@@ -50,10 +45,8 @@ export default function BlindTestLobbyScreen() {
                 return;
             }
 
-            // 3. Mélanger la playlist
             const shuffledPlaylist = validTracks.sort(() => Math.random() - 0.5);
 
-            // 4. 👉 NOUVEAU : Récupérer le pseudo de l'Hôte pour l'afficher dans le salon
             let hostUsername = 'Joueur Inconnu';
             try {
                 const { data } = await supabase
@@ -62,11 +55,8 @@ export default function BlindTestLobbyScreen() {
                     .eq('id', user.id)
                     .single();
                 if (data?.username) hostUsername = data.username;
-            } catch (e) {
-                // S'il n'a pas de profil (ex: invité non configuré), on garde "Joueur Inconnu"
-            }
+            } catch (e) {}
 
-            // 5. 👉 NOUVEAU : Créer le match avec la nouvelle signature (pseudo + sélection d'artistes)
             const matchId = await createMatch(
                 user.id,
                 hostUsername,
@@ -75,7 +65,6 @@ export default function BlindTestLobbyScreen() {
             );
 
             if (matchId) {
-                // 6. Rediriger vers notre nouvelle salle d'attente
                 navigate(`/mode/blindtest/multi/${matchId}`);
             } else {
                 alert('Erreur lors de la création du match.');
@@ -88,7 +77,6 @@ export default function BlindTestLobbyScreen() {
         }
     };
 
-    // 👉 RÉCUPÉRATION DES PARTIES RÉCENTES AU CHARGEMENT
     useEffect(() => {
         const fetchRecentGames = async () => {
             setIsLoadingRecent(true);
@@ -118,7 +106,6 @@ export default function BlindTestLobbyScreen() {
     };
 
     const handleStartGame = (finalSelection: SelectionItem[]) => {
-        // Plus besoin de sauvegarder en local ici, la base de données s'en charge en jeu !
         navigate('/mode/blindtest/play', { state: { selection: finalSelection } });
     };
 
@@ -144,7 +131,6 @@ export default function BlindTestLobbyScreen() {
                 </h1>
             </header>
 
-            {/* 👉 AFFICHAGE INTELLIGENT DES SÉLECTIONS RÉCENTES (OU DU CHARGEMENT) */}
             {isLoadingRecent ? (
                 <div className="mb-12 flex h-32 items-center justify-center">
                     <Loader2 className="h-8 w-8 animate-spin text-white/30" />
@@ -159,7 +145,6 @@ export default function BlindTestLobbyScreen() {
                             </h2>
                         </div>
 
-                        {/* On cache la scrollbar tout en gardant le défilement actif */}
                         <div className="flex snap-x items-start gap-4 overflow-x-auto pb-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                             {recentGames.map((game: RecentGame) => (
                                 <div
@@ -178,7 +163,6 @@ export default function BlindTestLobbyScreen() {
                                         ))}
                                     </div>
 
-                                    {/* 👉 NOUVEAU : Double bouton (Solo et En Ligne) */}
                                     <div className="flex w-full gap-2">
                                         <Button
                                             variant="secondary"
@@ -211,7 +195,6 @@ export default function BlindTestLobbyScreen() {
                 )
             )}
 
-            {/* RECHERCHE */}
             <SharedSearch
                 allowedTabs={['artists']}
                 defaultTab="artists"
@@ -227,10 +210,8 @@ export default function BlindTestLobbyScreen() {
                 )}
             />
 
-            {/* BOUTONS FLOTTANTS GÉNÉRER */}
             {selection.length > 0 && (
                 <div className="animate-in slide-in-from-bottom-10 fixed bottom-8 left-1/2 z-50 flex -translate-x-1/2 gap-4">
-                    {/* Bouton Solo (Léger) */}
                     <Button
                         onClick={() => handleStartGame(selection)}
                         variant="secondary"
@@ -240,7 +221,6 @@ export default function BlindTestLobbyScreen() {
                         SOLO ({selection.length})
                     </Button>
 
-                    {/* Bouton Duel (Principal et Fluorescent) */}
                     <Button
                         onClick={() => handleCreateMultiplayerMatch(selection)}
                         disabled={isCreatingMatch}

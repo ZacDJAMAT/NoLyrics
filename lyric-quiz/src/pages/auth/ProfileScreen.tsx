@@ -1,10 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import LogoutConfirmModal from '../../components/modals/LogoutConfirmModal';
 import { Button } from '../../components/ui/button';
-import { ArrowLeft, User as UserIcon, Star, BarChart3, Disc3, Mic2, Flame } from 'lucide-react';
+import { ArrowLeft, BarChart3, Disc3, Flame, Mic2, Star, User as UserIcon } from 'lucide-react';
 
 interface ProfileScreenProps {
     onClose?: () => void;
@@ -98,7 +98,6 @@ export default function ProfileScreen({ onClose }: ProfileScreenProps) {
 
                 if (favsData) setFavorites(favsData);
             } catch (error) {
-                // Échec silencieux pour la production
             } finally {
                 setIsLoading(false);
             }
@@ -139,7 +138,6 @@ export default function ProfileScreen({ onClose }: ProfileScreenProps) {
             </header>
 
             <main className="mx-auto flex max-w-4xl flex-col gap-6">
-                {/* 1. EN-TÊTE DU PROFIL (Pseudo + Avatar + Bouton Google) */}
                 <div className="glass-panel relative flex flex-col items-center gap-6 overflow-hidden p-6 sm:flex-row sm:p-8">
                     <div className="absolute -top-10 -right-10 opacity-5">
                         <UserIcon className="h-64 w-64" />
@@ -166,7 +164,6 @@ export default function ProfileScreen({ onClose }: ProfileScreenProps) {
                             Membre NoLyrics
                         </p>
 
-                        {/* 👉 BOUTON GOOGLE DÉPLACÉ ET RÉDUIT */}
                         {isGuest && (
                             <Button
                                 variant="outline"
@@ -179,7 +176,6 @@ export default function ProfileScreen({ onClose }: ProfileScreenProps) {
                     </div>
                 </div>
 
-                {/* 2. GRILLE DE STATISTIQUES */}
                 <div>
                     <h3 className="font-titre mb-4 flex items-center gap-2 px-2 text-xl text-white/80">
                         <BarChart3 className="text-secondary h-5 w-5" /> Statistiques de jeu
@@ -225,7 +221,6 @@ export default function ProfileScreen({ onClose }: ProfileScreenProps) {
                     </div>
                 </div>
 
-                {/* 3. ARTISTES FAVORIS */}
                 <div>
                     <h3 className="font-titre mt-4 mb-4 flex items-center gap-2 px-2 text-xl text-white/80">
                         <Star className="h-5 w-5 text-yellow-400" /> Artistes Favoris
@@ -271,8 +266,6 @@ export default function ProfileScreen({ onClose }: ProfileScreenProps) {
                     </div>
                 </div>
 
-                {/* 4. ACTIONS */}
-                {/* 👉 LE BOUTON DE DÉCONNEXION N'APPARAÎT QUE POUR LES VRAIS COMPTES */}
                 {!isGuest && (
                     <div className="mt-4 flex justify-center border-t border-white/10 pt-6 sm:justify-end">
                         <Button

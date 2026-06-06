@@ -1,6 +1,6 @@
 import { Button } from '@/components/ui/button.tsx';
-import { ArrowLeft, Swords, Eye, Trophy, Loader2 } from 'lucide-react';
-import { PlayerState, MultiplayerMatch } from '@/types.ts';
+import { ArrowLeft, Eye, Loader2, Swords, Trophy } from 'lucide-react';
+import { MultiplayerMatch, PlayerState } from '@/types.ts';
 
 interface Props {
     match: MultiplayerMatch;

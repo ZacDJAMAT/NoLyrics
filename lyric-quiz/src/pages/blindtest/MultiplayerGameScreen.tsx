@@ -1,10 +1,9 @@
 import { useParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Play, Loader2, CheckCircle2, XCircle, Heart, Timer, Crown } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Crown, Heart, Loader2, Play, Timer, XCircle } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import SharedSearch from '@/components/shared/SharedSearch';
 
-// 👉 IMPORTS DE NOTRE NOUVELLE ARCHITECTURE
 import { useMultiplayerGame } from '@/hooks/useMultiplayerGame';
 import MultiplayerEndScreen from '@/components/multiplayer/MultiplayerEndScreen';
 
@@ -12,7 +11,6 @@ export default function MultiplayerGameScreen() {
     const { matchId } = useParams<{ matchId: string }>();
     const { user } = useAuth();
 
-    // 🔥 On appelle notre "Cerveau" !
     const { state, derived, audio, actions } = useMultiplayerGame(matchId, user);
 
     if (!state.match) {
@@ -23,7 +21,6 @@ export default function MultiplayerGameScreen() {
         );
     }
 
-    // Si on est à la fin du jeu ou spectateur en attente
     const isWaitingForOthers =
         derived.isPlayer && state.showEndScreen && state.match.status !== 'finished';
     if (state.match.status === 'finished' || derived.isSpectator || isWaitingForOthers) {
@@ -42,12 +39,8 @@ export default function MultiplayerGameScreen() {
         );
     }
 
-    // =========================================================================
-    // 🎮 VUE JEU ACTIF
-    // =========================================================================
     return (
         <div className="bg-background text-foreground relative flex min-h-screen flex-col items-center p-6 pt-24">
-            {/* HUD */}
             <div className="absolute top-6 right-6 left-6 z-50 flex items-start justify-between">
                 <Button
                     variant="ghost"
@@ -58,7 +51,6 @@ export default function MultiplayerGameScreen() {
                 </Button>
 
                 <div className="flex gap-4 md:gap-6">
-                    {/* 👑 1er de la partie */}
                     {derived.topPlayer &&
                         derived.topPlayer.id !== user?.id &&
                         derived.topPlayer.score > 0 && (
@@ -72,7 +64,6 @@ export default function MultiplayerGameScreen() {
                             </div>
                         )}
 
-                    {/* Vies et Score */}
                     <div className="flex flex-col items-end gap-2">
                         <div className="flex gap-1">
                             {[1, 2, 3, 4, 5].map((life) => (
@@ -92,7 +83,6 @@ export default function MultiplayerGameScreen() {
                 </div>
             </div>
 
-            {/* EN-TÊTE FIXE : Compteur Audio et Temps */}
             <div className="mb-6 flex w-full shrink-0 flex-col items-center">
                 <div
                     className={`font-titre mb-2 flex items-center gap-4 text-6xl md:text-7xl ${state.timeLeft <= 5 && state.match.sync_round_status === 'playing' ? 'animate-pulse text-orange-500' : 'text-destructive drop-shadow-[0_0_20px_rgba(255,42,95,0.5)]'}`}
@@ -117,7 +107,6 @@ export default function MultiplayerGameScreen() {
                         }
                         className={`h-28 w-28 rounded-full md:h-32 md:w-32 ${audio.hasError ? 'cursor-not-allowed bg-orange-500 opacity-80' : 'bg-destructive hover:scale-105'}`}
                     >
-                        {/* 👉 On remplace le SkipForward trompeur par une croix (XCircle) */}
                         {audio.hasError ? (
                             <XCircle className="h-10 w-10 text-white" />
                         ) : !audio.isReady ? (
@@ -145,7 +134,6 @@ export default function MultiplayerGameScreen() {
                 </div>
             </div>
 
-            {/* ZONE INTERACTIVE */}
             <div className="flex w-full max-w-3xl flex-1 flex-col items-center">
                 {state.match.sync_round_status === 'playing' ? (
                     state.localGuessStatus === 'idle' && derived.effectiveLives > 0 ? (
@@ -203,7 +191,6 @@ export default function MultiplayerGameScreen() {
                                 En attente des autres joueurs...
                             </p>
 
-                            {/* 👉 LEADERBOARD TOP 5 (ATTENTE) */}
                             <div className="mt-6 w-full rounded-2xl border border-white/5 bg-black/20 p-4">
                                 <h3 className="font-texte mb-3 text-center text-xs tracking-widest text-white/50 uppercase">
                                     Top 5 en direct
@@ -250,7 +237,6 @@ export default function MultiplayerGameScreen() {
                             </h2>
                         </div>
 
-                        {/* 👉 AFFICHAGE COMPACT DE LA RÉPONSE */}
                         {derived.currentSong && (
                             <div className="mb-6 flex w-full items-center gap-4 rounded-xl bg-white/5 p-3">
                                 <img
@@ -269,7 +255,6 @@ export default function MultiplayerGameScreen() {
                             </div>
                         )}
 
-                        {/* 👉 LEADERBOARD TOP 5 (TRANSITION) */}
                         <div className="mb-6 w-full rounded-2xl border border-white/5 bg-black/20 p-4">
                             <h3 className="font-texte mb-3 text-center text-xs tracking-widest text-white/50 uppercase">
                                 Top 5 en direct

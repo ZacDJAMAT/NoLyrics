@@ -13,14 +13,11 @@ export function ContractIcon({ className, ...props }: ContractIconProps) {
             className={className}
             {...props}
         >
-            {/* 1. Le fond du papier (Jauni/Vintage) avec une légère ombre interne */}
             <rect x="10" y="10" width="180" height="260" rx="8" fill="#F4E4BC" />
             <rect x="10" y="10" width="180" height="260" rx="8" stroke="#D1B88A" strokeWidth="4" />
 
-            {/* 2. Le cadre photo en haut (Polaroid/Dossier) */}
             <rect x="30" y="30" width="140" height="100" fill="#2C2C2C" />
 
-            {/* 3. Le ciel couchant (Dégradé GTA SA : Orange vers Rose) */}
             <defs>
                 <linearGradient
                     id="gta-sunset"
@@ -37,12 +34,10 @@ export function ContractIcon({ className, ...props }: ContractIconProps) {
             </defs>
             <rect x="34" y="34" width="132" height="92" fill="url(#gta-sunset)" />
 
-            {/* 4. Le Soleil de Los Santos */}
             <circle cx="100" cy="80" r="25" fill="#FFE87C" opacity="0.9" />
 
-            {/* 5. Le Palmier (Silhouette noire) */}
             <path d="M85 126 C90 100, 95 80, 100 65 C105 80, 103 100, 105 126 Z" fill="#1A1A1A" />
-            {/* Feuilles du palmier */}
+
             <path d="M100 65 Q80 70 70 90 Q85 75 100 65 Z" fill="#1A1A1A" />
             <path d="M100 65 Q70 50 60 60 Q80 55 100 65 Z" fill="#1A1A1A" />
             <path d="M100 65 Q90 40 85 30 Q95 45 100 65 Z" fill="#1A1A1A" />
@@ -50,13 +45,11 @@ export function ContractIcon({ className, ...props }: ContractIconProps) {
             <path d="M100 65 Q130 55 140 70 Q120 60 100 65 Z" fill="#1A1A1A" />
             <path d="M100 65 Q115 75 125 95 Q105 75 100 65 Z" fill="#1A1A1A" />
 
-            {/* 6. Les lignes de texte du contrat */}
             <rect x="30" y="150" width="140" height="8" rx="4" fill="#A89470" opacity="0.6" />
             <rect x="30" y="170" width="110" height="8" rx="4" fill="#A89470" opacity="0.6" />
             <rect x="30" y="190" width="130" height="8" rx="4" fill="#A89470" opacity="0.6" />
             <rect x="30" y="210" width="90" height="8" rx="4" fill="#A89470" opacity="0.6" />
 
-            {/* 7. Le tampon rouge "MISSION" */}
             <g transform="translate(130, 230) rotate(-15)">
                 <rect
                     x="-35"

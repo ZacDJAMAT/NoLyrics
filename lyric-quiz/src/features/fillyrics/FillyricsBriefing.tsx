@@ -1,6 +1,6 @@
-import { useState, useEffect, useRef } from 'react';
-import { motion, AnimatePresence, PanInfo } from 'framer-motion';
-import { MousePointer2, ShieldAlert, Star, ArrowDownToLine, Loader2 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion, PanInfo } from 'framer-motion';
+import { ArrowDownToLine, Loader2, MousePointer2, ShieldAlert, Star } from 'lucide-react';
 
 const SLIDES = [
     {
@@ -78,7 +78,6 @@ export default function FillyricsBriefing() {
     const [step, setStep] = useState(0);
     const wheelTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-    // --- NAVIGATION EN BOUCLE INFINIE ---
     const handleNext = () => {
         setStep((prev) => (prev + 1) % SLIDES.length);
     };
@@ -87,11 +86,10 @@ export default function FillyricsBriefing() {
         setStep((prev) => (prev === 0 ? SLIDES.length - 1 : prev - 1));
     };
 
-    // --- GESTION DU PAVÉ TACTILE / SOURIS (WHEEL) ---
     const handleWheel = (e: React.WheelEvent) => {
-        if (wheelTimeoutRef.current) return; // Empêche le déclenchement multiple
+        if (wheelTimeoutRef.current) return;
 
-        const threshold = 30; // Sensibilité pour éviter les micro-mouvements
+        const threshold = 30;
 
         if (e.deltaX > threshold || e.deltaY > threshold) {
             handleNext();
@@ -105,16 +103,14 @@ export default function FillyricsBriefing() {
     const lockWheel = () => {
         wheelTimeoutRef.current = setTimeout(() => {
             wheelTimeoutRef.current = null;
-        }, 800); // 800ms de cooldown après un swipe au pavé tactile
+        }, 800);
     };
 
-    // --- GESTION DU SWIPE SUR ÉCRAN TACTILE (PAN) ---
     const handleDragEnd = (_e: any, info: PanInfo) => {
-        if (info.offset.x < -50) handleNext(); // Swipe gauche -> Suivant
-        if (info.offset.x > 50) handlePrev(); // Swipe droite -> Précédent
+        if (info.offset.x < -50) handleNext();
+        if (info.offset.x > 50) handlePrev();
     };
 
-    // --- GESTION DU CLAVIER (ESPACE) ---
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
             if (e.code === 'Space') {
@@ -126,7 +122,6 @@ export default function FillyricsBriefing() {
         return () => window.removeEventListener('keydown', handleKeyDown);
     }, []);
 
-    // Nettoyage du timeout au démontage
     useEffect(() => {
         return () => {
             if (wheelTimeoutRef.current) clearTimeout(wheelTimeoutRef.current);
@@ -136,10 +131,9 @@ export default function FillyricsBriefing() {
     return (
         <div
             className="bg-background relative flex min-h-screen w-full flex-col items-center justify-center overflow-hidden p-6 selection:bg-[#4ade80] selection:text-black"
-            onClick={handleNext} // Le clic n'importe où passe au suivant
-            onWheel={handleWheel} // Écoute le pavé tactile
+            onClick={handleNext}
+            onWheel={handleWheel}
         >
-            {/* Lignes de code en fond subtil */}
             <div className="pointer-events-none absolute inset-0 z-0 flex flex-col justify-center opacity-[0.03]">
                 {Array.from({ length: 20 }).map((_, i) => (
                     <div
@@ -158,7 +152,7 @@ export default function FillyricsBriefing() {
                     <h2 className="flex items-center gap-2 font-mono text-sm tracking-[0.3em] text-[#4ade80]/60 uppercase">
                         <ShieldAlert className="h-4 w-4" /> RÈGLES DU JEU
                     </h2>
-                    {/* Indicateur de chargement continu */}
+
                     <div className="flex items-center gap-2 text-[#4ade80]/60">
                         <Loader2 className="h-4 w-4 animate-spin" />
                         <span className="animate-pulse font-mono text-xs uppercase">
@@ -167,12 +161,10 @@ export default function FillyricsBriefing() {
                     </div>
                 </div>
 
-                {/* Conteneur interactif de la règle */}
                 <motion.div
                     drag="x"
                     dragConstraints={{ left: 0, right: 0 }}
                     onDragEnd={handleDragEnd}
-                    // Arrête la propagation du clic lors d'un "drag" pour éviter de déclencher handleNext deux fois
                     onClick={(e) => e.stopPropagation()}
                     className="relative flex h-64 w-full cursor-grab items-center justify-center rounded-2xl border border-[#4ade80]/30 bg-black/60 p-8 text-center shadow-[0_0_30px_rgba(74,222,128,0.15)] backdrop-blur-xl active:cursor-grabbing"
                 >
@@ -196,7 +188,6 @@ export default function FillyricsBriefing() {
                     </AnimatePresence>
                 </motion.div>
 
-                {/* Pagination (Points cliquables) */}
                 <div className="mt-8 flex gap-3">
                     {SLIDES.map((_, i) => (
                         <button

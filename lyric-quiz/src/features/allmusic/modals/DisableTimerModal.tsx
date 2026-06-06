@@ -34,7 +34,6 @@ export default function DisableTimerModal({ onConfirm, onCancel }: DisableTimerM
                 </AlertDialogHeader>
 
                 <AlertDialogFooter className="mt-6 flex flex-col gap-3 sm:mt-8">
-                    {/* Confirmation avec le variant par défaut (Primary) */}
                     <AlertDialogAction
                         onClick={onConfirm}
                         variant="default"
@@ -43,7 +42,6 @@ export default function DisableTimerModal({ onConfirm, onCancel }: DisableTimerM
                         Oui, désactiver le chrono
                     </AlertDialogAction>
 
-                    {/* Annulation avec le variant Secondary (Verre) */}
                     <AlertDialogCancel
                         onClick={onCancel}
                         variant="secondary"

@@ -1,9 +1,9 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion'; // 👉 IMPORT AJOUTÉ
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { Song } from '@/types';
 import { useFillyricsGame } from '@/hooks/useFillyricsGame';
 
-import { SkipForward, HeartCrack, CheckCircle2, Disc3 } from 'lucide-react';
+import { CheckCircle2, Disc3, HeartCrack, SkipForward } from 'lucide-react';
 import LyricsGrid from '@/features/allmusic/LyricsGrid';
 import FillyricsInlineComposer from './FillyricsInlineComposer';
 
@@ -19,7 +19,7 @@ interface FillyricsGameRoundProps {
     onRoundEnd: (
         won: boolean,
         points: number,
-        stats: { foundWords: number; totalWords: number; speedBonus: number; timeLeftRound: number } // 👈 NOUVEAU
+        stats: { foundWords: number; totalWords: number; speedBonus: number; timeLeftRound: number }
     ) => void;
 }
 
@@ -69,7 +69,6 @@ export default function FillyricsGameRound({
         [setActiveWordCoords, setCurrentInput]
     );
 
-    // 1. Le useEffect qui s'occupe JUSTE de baisser le chrono
     useEffect(() => {
         if (gameStatus === 'won' || gameStatus === 'lost') {
             const timer = setInterval(() => {
@@ -85,7 +84,6 @@ export default function FillyricsGameRound({
         }
     }, [gameStatus]);
 
-    // 2. Le useEffect qui s'occupe JUSTE d'alerter le parent quand le chrono est à 0
     useEffect(() => {
         if ((gameStatus === 'won' || gameStatus === 'lost') && nextRoundTimer === 0) {
             if (!hasEnded.current) {
@@ -118,7 +116,7 @@ export default function FillyricsGameRound({
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 0.6 }}
                         exit={{ opacity: 0 }}
-                        transition={{ duration: 1.5, ease: 'easeInOut' }} // Transition très douce
+                        transition={{ duration: 1.5, ease: 'easeInOut' }}
                         className="pointer-events-none absolute inset-0 z-0 scale-110 transform-gpu bg-cover bg-center bg-no-repeat blur-3xl saturate-150"
                         style={{
                             willChange: 'opacity',
@@ -133,7 +131,7 @@ export default function FillyricsGameRound({
                 gameStatus={gameStatus}
                 onTabPress={cycleNextWord}
             />
-            {/* 🎮 HUD FLOTTANT */}
+
             <div className="pointer-events-none absolute top-6 right-6 left-6 z-30 flex items-start justify-between">
                 <div className="flex flex-col">
                     <span className="font-titre text-secondary text-2xl drop-shadow-[0_0_10px_rgba(64,201,255,0.5)]">
@@ -150,7 +148,7 @@ export default function FillyricsGameRound({
                         {scorePoints}
                     </div>
                     <button
-                        onClick={skipRound} // 👈 NOUVEAU : On utilise la fonction intelligente
+                        onClick={skipRound}
                         className="group font-texte hover:text-secondary flex items-center gap-2 text-[10px] tracking-widest text-white/30 uppercase transition-all"
                     >
                         Skip{' '}
@@ -158,9 +156,8 @@ export default function FillyricsGameRound({
                     </button>
                 </div>
             </div>
-            {/* 📝 ZONE CENTRALE */}
+
             <main className="relative z-10 mx-auto flex w-full max-w-4xl flex-1 flex-col items-center justify-center p-4 pt-24 pb-32 md:p-8">
-                {/* ⚡ JAUGE DE TENSION (LE CONTRAT) */}
                 <div className="mb-4 flex w-full max-w-xl flex-col items-center gap-8 px-4">
                     <ContractHUD
                         timeLeft={timeLeft}
@@ -184,10 +181,7 @@ export default function FillyricsGameRound({
                     />
                 </div>
             </main>
-            {/* ============================================================ */}
-            {/* 🌬️ TRANSITIONS DISCRÈTES (Smooth avec Framer Motion) */}
-            {/* ============================================================ */}
-            {/* 👉 NOUVEAU : Wrapper AnimatePresence */}
+
             <AnimatePresence mode="wait">
                 {(gameStatus === 'won' || gameStatus === 'lost') && (
                     <motion.div
@@ -198,7 +192,6 @@ export default function FillyricsGameRound({
                         transition={{ duration: 0.8, ease: 'easeInOut' }}
                         className="pointer-events-none fixed inset-0 z-50 flex flex-col justify-end"
                     >
-                        {/* 1. Halo lumineux subtil sur les bords de l'écran */}
                         <div
                             className={`absolute inset-0 transition-all duration-1000 ${
                                 gameStatus === 'won'
@@ -207,7 +200,6 @@ export default function FillyricsGameRound({
                             }`}
                         />
 
-                        {/* 2. Pilule flottante élégante (Avec animation douce y/opacity) */}
                         <motion.div
                             initial={{ y: 20, opacity: 0 }}
                             animate={{ y: 0, opacity: 1 }}
@@ -230,7 +222,6 @@ export default function FillyricsGameRound({
                             </div>
                         </motion.div>
 
-                        {/* 3. Fil du temps (1px d'épaisseur tout en bas) */}
                         <div className="h-1 w-full bg-transparent">
                             <div
                                 className={`h-full transition-all duration-1000 ease-linear ${

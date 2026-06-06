@@ -1,12 +1,11 @@
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
-import { Home, AlertTriangle, Terminal, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, Home, ShieldCheck, Terminal } from 'lucide-react';
 
 export default function FillyricsExhaustedScreen() {
     const navigate = useNavigate();
 
-    // Génération de lignes tombantes aléatoires (Effet "Matrix" discret)
     const fallingLines = Array.from({ length: 30 }).map((_, i) => ({
         id: i,
         left: `${Math.random() * 100}%`,
@@ -17,7 +16,6 @@ export default function FillyricsExhaustedScreen() {
 
     return (
         <div className="bg-background relative flex min-h-screen flex-col items-center justify-center overflow-hidden p-6 text-center selection:bg-[#4ade80] selection:text-black">
-            {/* 💻 Effet de fond : Code tombant (Surcharge système) */}
             <div className="absolute inset-0 z-0 overflow-hidden opacity-30">
                 {fallingLines.map((line) => (
                     <motion.div
@@ -36,7 +34,6 @@ export default function FillyricsExhaustedScreen() {
                 ))}
             </div>
 
-            {/* Lueur d'alerte en arrière-plan */}
             <motion.div
                 animate={{ opacity: [0.1, 0.2, 0.1] }}
                 transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
@@ -49,7 +46,6 @@ export default function FillyricsExhaustedScreen() {
                 transition={{ duration: 0.6, ease: 'easeOut' }}
                 className="relative z-10 flex w-full max-w-lg flex-col items-center"
             >
-                {/* ⚠️ L'icône d'Alerte Holographique */}
                 <motion.div
                     animate={{ y: [-5, 5, -5] }}
                     transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
@@ -58,7 +54,6 @@ export default function FillyricsExhaustedScreen() {
                     <AlertTriangle className="h-20 w-20 text-[#4ade80] drop-shadow-[0_0_20px_rgba(74,222,128,0.8)] md:h-24 md:w-24" />
                 </motion.div>
 
-                {/* 🏷️ Le Titre d'Erreur */}
                 <h1 className="font-titre mb-2 text-5xl text-white drop-shadow-lg md:text-6xl">
                     ERREUR{' '}
                     <span className="text-[#4ade80] drop-shadow-[0_0_15px_rgba(74,222,128,0.6)]">
@@ -70,7 +65,6 @@ export default function FillyricsExhaustedScreen() {
                     Cibles Épuisées
                 </h2>
 
-                {/* 📜 Le message encadré (Terminal) */}
                 <div className="glass-panel mb-10 w-full border-[#4ade80]/30 bg-black/60 p-6 shadow-[0_0_30px_rgba(74,222,128,0.15)] backdrop-blur-xl sm:p-8">
                     <div className="mb-4 flex items-center justify-center gap-2 text-[#4ade80]">
                         <ShieldCheck className="h-6 w-6" />
@@ -91,7 +85,6 @@ export default function FillyricsExhaustedScreen() {
                     </div>
                 </div>
 
-                {/* 🚪 Le bouton de retour */}
                 <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
                     <Button
                         onClick={() => navigate('/')}

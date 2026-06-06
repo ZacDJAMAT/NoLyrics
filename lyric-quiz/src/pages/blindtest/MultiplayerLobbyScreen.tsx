@@ -1,11 +1,11 @@
-import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/lib/supabase';
-import { subscribeToMatch, joinMatch, startMatch } from '@/lib/multiplayer'; // 👈 Ajout de startMatch
+import { joinMatch, startMatch, subscribeToMatch } from '@/lib/multiplayer';
 import { MultiplayerMatch, PlayerState } from '@/types';
 import { Button } from '@/components/ui/button';
-import { Copy, Check, Loader2, Users, ArrowLeft, Play, User as UserIcon } from 'lucide-react';
+import { ArrowLeft, Check, Copy, Loader2, Play, User as UserIcon, Users } from 'lucide-react';
 
 export default function MultiplayerLobbyScreen() {
     const { matchId } = useParams<{ matchId: string }>();
@@ -17,7 +17,6 @@ export default function MultiplayerLobbyScreen() {
     const [isJoining, setIsJoining] = useState(false);
     const [copied, setCopied] = useState(false);
 
-    // 1. Charger les données initiales
     useEffect(() => {
         const fetchMatch = async () => {
             if (!matchId) return;
@@ -43,7 +42,6 @@ export default function MultiplayerLobbyScreen() {
             setMatch(data as MultiplayerMatch);
             setIsLoading(false);
 
-            // Si le match est déjà en cours, on y va
             if (data.status === 'playing') {
                 navigate(`/mode/blindtest/multi/${matchId}/play`);
             }
@@ -52,14 +50,12 @@ export default function MultiplayerLobbyScreen() {
         fetchMatch();
     }, [matchId, navigate]);
 
-    // 2. ⚡ Écouter les changements en Temps Réel (Les joueurs qui rejoignent)
     useEffect(() => {
         if (!matchId) return;
 
         const unsubscribe = subscribeToMatch(matchId, (updatedMatch) => {
             setMatch(updatedMatch);
 
-            // 👉 NOUVEAU : C'est l'hôte qui déclenche ça pour tout le monde
             if (updatedMatch.status === 'playing') {
                 navigate(`/mode/blindtest/multi/${matchId}/play`);
             }
@@ -75,7 +71,6 @@ export default function MultiplayerLobbyScreen() {
         setTimeout(() => setCopied(false), 2000);
     };
 
-    // 👉 NOUVEAU : Rejoindre avec son pseudo
     const handleJoin = async () => {
         if (!user || !matchId) return;
         setIsJoining(true);
@@ -97,7 +92,6 @@ export default function MultiplayerLobbyScreen() {
         }
     };
 
-    // 👉 NOUVEAU : Action exclusive pour l'Hôte
     const handleStartGame = async () => {
         if (!matchId) return;
         await startMatch(matchId);
@@ -111,7 +105,6 @@ export default function MultiplayerLobbyScreen() {
         );
     }
 
-    // Variables d'état dérivées
     const isHost = user?.id === match.host_id;
     const hasJoined = user ? !!match.players[user.id] : false;
     const playersList = Object.values(match.players) as PlayerState[];
@@ -135,7 +128,6 @@ export default function MultiplayerLobbyScreen() {
                     {playersList.length} Joueur{playersList.length > 1 ? 's' : ''} dans le salon
                 </p>
 
-                {/* Lien d'invitation toujours visible en haut */}
                 <div className="mb-8 flex w-full max-w-md items-center gap-2 rounded-xl border border-white/10 bg-white/5 p-2">
                     <span className="flex-1 truncate pl-2 font-mono text-sm text-white/50">
                         {window.location.href}
@@ -149,7 +141,6 @@ export default function MultiplayerLobbyScreen() {
                     </Button>
                 </div>
 
-                {/* LA GRILLE DES JOUEURS */}
                 <div className="mb-8 grid w-full grid-cols-2 gap-4 md:grid-cols-3">
                     {playersList.map((p) => (
                         <div
@@ -169,7 +160,6 @@ export default function MultiplayerLobbyScreen() {
                     ))}
                 </div>
 
-                {/* LES BOUTONS D'ACTION (Selon le rôle) */}
                 <div className="mt-4 w-full max-w-md">
                     {isHost ? (
                         <Button

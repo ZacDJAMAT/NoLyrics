@@ -1,106 +1,25 @@
-# 🎵 NoLyrics
+# Nolyrics
 
-> *Met tes connaissances musicales à rude épreuve.*
+Nolyrics est une application web interactive proposant plusieurs modes de jeux musicaux (ALLyrics, FILLyrics, et un mode Blind Test multijoueur). L'objectif de ce projet était dans un premier temps pour répondre à un besoin personnel (ALLyrics). Puis il s'est developpé en me permettant d'explorer une stack technique nouvelle.
 
-🎮 **Jouer maintenant :** [https://vercel.nolyrics.app](https://vercel.nolyrics.app)
+## Architecture et Choix Techniques
 
-NoLyrics est une application web interactive et compétitive dédiée aux passionnés de musique. Testez votre culture musicale et votre mémoire à travers différents modes de jeu allant de la complétion de paroles au Blind Test multijoueur en temps réel.
+Pour ce projet, la volonté principale était d'explorer de nouvelles technologies et d'assembler la stack la plus pertinente possible. Pas de préférence particulière, les choix ci-dessous se sont faits pour leur cohérence.
 
----
+### Frontend : React, Vite et TypeScript
+* **Vite & React :** Le choix de Vite s'est imposé pour sa rapidité de compilation et sa popularité.
+* **TypeScript :** Dans la logique au vu des technologies du projet.
+* **Framer Motion & Tailwind CSS :** L'interface d'un jeu nécessite un retour visuel immédiat et satisfaisant. Tailwind a permis des interfaces rapides, tandis que Framer Motion a été utilisé pour gérer les animations complexes (transitions de vues, effets d'impact, notifications).
 
-## 📸 Aperçu du jeu
+### Backend et Base de données : Supabase
+Le choix de passer par Supabase plutôt qu'une solution 100% locale repose sur la stabilité et le confort de cette solution. Sur plusieurs points comme le multijoueurs, l'authentification et d'autres, Supabase a permis une grande facilitation.
 
-*(Remplace les liens de ces images par les chemins vers tes propres captures d'écran pour donner vie à ce README)*
+## Utilisation de l'Intelligence Artificielle 👀
 
-<p align="center">
-  <img src="https://via.placeholder.com/800x400.png?text=Capture+d'écran:+Menu+Principal" alt="Menu Principal NoLyrics" width="100%" />
-</p>
+L'intelligence artificielle a été utilisée sur plusieurs aspects de ce projet. Elle m'a aidé à me décider pour certaines, les technologies adaptées au projet. Elle a permis la création de composants graphiques et d'animations via Framer Motion. Étant dans un nouvel environnement, elle a permis l'apprentissage du fonctionnement de différents outils comme vercel ou supabase.
 
-<p align="center">
-  <img src="https://via.placeholder.com/400x300.png?text=Capture+d'écran:+FILLyrics" alt="Mode FILLyrics" width="49%" />
-  <img src="https://via.placeholder.com/400x300.png?text=Capture+d'écran:+BLINDLyrics+Multi" alt="Mode BLINDLyrics Multi" width="49%" />
-</p>
+Pour la vision du produit, les règles du jeu et l'UX globale sont restées des choix humains.
 
----
+## Accès
 
-## 🕹️ Les 3 Modes de Jeu
-
-### 1. 🎤 ALLyrics (Mode Solo)
-Le défi ultime pour la mémoire ! Choisis la musique de ton choix dans la base de données et tente de **remplir l'intégralité des paroles** de cette chanson. Chaque mot compte !
-
-### 2. 🎧 FILLyrics (Mode Solo)
-Sélectionne tes artistes préférés ou lance une partie basée sur des recommandations personnalisées. Le jeu te fait écouter le début des paroles d'une musique, et ton objectif est de **terminer la phrase**. Un mode parfait pour réviser ses classiques.
-
-### 3. 🔥 BLINDLyrics (Solo & Multijoueur)
-Le mode phare de NoLyrics. Après avoir défini une sélection d'artistes, tu n'entends qu'un **très court extrait** de la musique. Devine le titre le plus vite possible !
-* **Système d'indices :** Achète du temps d'écoute supplémentaire (+0.5s) en l'échange d'une réduction de tes points potentiels.
-* **Multijoueur "Live" (façon Kahoot) :** Joue en temps réel avec tes amis. Le chronomètre est synchronisé mondialement par le serveur.
-* **Top 5 en direct :** Un leaderboard dynamique affiche la position et les points de tous les joueurs en temps réel entre chaque round.
-* **Fast-Forward :** Si tout le monde répond vite, le chrono est zappé pour ne jamais casser le rythme !
-* **Système de Revanche :** Relancez un match instantanément avec les mêmes adversaires et les mêmes artistes, mais avec une nouvelle playlist générée dynamiquement.
-
----
-
-## 🛠️ Stack Technique
-
-* **Frontend :** React, TypeScript, Vite
-* **Styling :** Tailwind CSS, Lucide React (Icônes)
-* **Backend & Base de données :** Supabase (PostgreSQL)
-* **Temps Réel :** Supabase Realtime (Synchronisation des joueurs et du chronomètre maître)
-* **Déploiement :** Vercel
-
----
-
-## 🚀 Installation & Développement en local
-
-Si tu souhaites faire tourner le projet sur ta machine locale :
-
-### Prérequis
-* Node.js (version 16 ou supérieure recommandée)
-* `npm` (inclus avec Node.js)
-
-### Étapes d'installation
-
-1. **Cloner le dépôt :**
-   ```bash
-   git clone <URL_DU_DEPOT>
-   cd nolyrics
-   ```
-
-2. **Installer les dépendances :**
-   ```bash
-   npm install
-   ```
-
-3. **Configuration des variables d'environnement :**
-   Crée un fichier `.env.local` à la racine du projet et ajoute tes clés Supabase :
-   ```env
-   VITE_SUPABASE_URL=[https://jszxluwshzbdlwuimves.supabase.co](https://jszxluwshzbdlwuimves.supabase.co)
-   VITE_SUPABASE_ANON_KEY=ton_token_jwt_anonyme_ici
-   ```
-
-4. **Lancer le serveur de développement :**
-   ```bash
-   npm run dev
-   ```
-   L'application sera accessible sur `http://localhost:5173`.
-
----
-
-## 🔒 Résilience & Sécurité
-
-L'application a été conçue pour offrir une expérience fluide, même face aux comportements inattendus des joueurs (notamment en multijoueur) :
-
-* **Anti-F5 :** La progression du joueur (vies, musique en cours, statut de la réponse) est sauvegardée via `sessionStorage` et couplée à la base de données. Un rafraîchissement de la page ne fait pas perdre la partie.
-* **Gestion des abandons :** Si un joueur quitte brutalement, la partie continue pour les autres. S'il n'y a plus aucun joueur en vie, le serveur clôture la partie automatiquement.
-
----
-
-## 👨‍💻 Auteur & Crédits
-
-* **Créé par :** Zac DJAMAT
-* **Remerciements spéciaux :** Un immense merci à *Gemini Pro* pour son aide précieuse dans la structuration du code, le refactoring et le développement de l'architecture multijoueur synchrone en temps réel.
-* **Licence :** Projet Privé.
-
----
-*Prêt à tester ta culture musicale ? Rendez-vous sur [NoLyrics](https://vercel.nolyrics.app) !*
+Il vous suffit d'accéder à l'url suivante : https://nolyrics.vercel.app/ (En priant pour que la BDD soit encore UP 🙏)

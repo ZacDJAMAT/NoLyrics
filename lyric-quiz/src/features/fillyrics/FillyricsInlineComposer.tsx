@@ -5,7 +5,7 @@ interface FillyricsInlineComposerProps {
     currentInput: string;
     onInputChange: (val: string) => void;
     gameStatus: GameStatus;
-    onTabPress: () => void; // 👈 NOUVELLE PROP
+    onTabPress: () => void;
 }
 
 export default function FillyricsInlineComposer({
@@ -44,10 +44,9 @@ export default function FillyricsInlineComposer({
             value={currentInput}
             onChange={(e) => onInputChange(e.target.value)}
             onKeyDown={(e) => {
-                // 👉 SI LE JOUEUR APPUIE SUR TAB :
                 if (e.key === 'Tab') {
-                    e.preventDefault(); // On empêche la page de descendre / changer le focus
-                    onTabPress(); // On passe au mot suivant !
+                    e.preventDefault();
+                    onTabPress();
                 }
             }}
             className="pointer-events-none fixed top-1/2 left-1/2 -z-50 h-[1px] w-[1px] opacity-0"

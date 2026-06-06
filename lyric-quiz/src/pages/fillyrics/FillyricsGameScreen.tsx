@@ -1,10 +1,9 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useFillyricsPlaylist } from '@/hooks/useFillyricsPlaylist';
 import { Button } from '@/components/ui/button';
 import { LogOut } from 'lucide-react';
 
-// 👉 IMPORTS DES SOUS-COMPOSANTS
 import FillyricsBriefing from '@/features/fillyrics/FillyricsBriefing';
 import FillyricsPreview from '@/features/fillyrics/FillyricsPreview';
 import ExtractionModal from '@/components/modals/ExtractionModal';
@@ -16,7 +15,6 @@ export default function FillyricsGameScreen() {
     const navigate = useNavigate();
     const selection = location.state?.selection;
 
-    // --- ÉTATS GLOBAUX ---
     const [phase, setPhase] = useState<'mixing' | 'preview' | 'playing' | 'summary'>('mixing');
     const [contracts, setContracts] = useState<number[]>([30, 30, 30, 30, 30]);
     const [playedRoundsCount, setPlayedRoundsCount] = useState(0);
@@ -48,7 +46,6 @@ export default function FillyricsGameScreen() {
 
     const sessionId = useMemo(() => crypto.randomUUID(), []);
 
-    // ♾️ MOTEUR DE SWIPE INFINI
     useEffect(() => {
         const remainingTracks = playlist.length - currentRoundIndex;
         if (remainingTracks <= 4 && !isFetchingMore && !isCatalogExhausted) {
@@ -56,14 +53,12 @@ export default function FillyricsGameScreen() {
         }
     }, [currentRoundIndex, playlist.length, isFetchingMore, isCatalogExhausted, loadMore]);
 
-    // 🚀 Lancement automatique dès que le mixage est terminé
     useEffect(() => {
         if (phase === 'mixing' && !isMixing && playlist.length > 0) {
             setPhase('preview');
         }
     }, [isMixing, playlist.length, phase]);
 
-    // ⏱️ Chrono de choix (se fige si modale ouverte)
     useEffect(() => {
         if (phase === 'preview' && !showExtractionModal) {
             if (choiceCountdown > 0) {
@@ -75,7 +70,6 @@ export default function FillyricsGameScreen() {
         }
     }, [choiceCountdown, phase, showExtractionModal]);
 
-    // 🖱️ Détection globale du Scroll Molette pour passer
     useEffect(() => {
         const handleWheel = (e: WheelEvent) => {
             if (phase !== 'preview' || isMixing || !currentSong || showExtractionModal) return;
@@ -89,14 +83,12 @@ export default function FillyricsGameScreen() {
         return () => window.removeEventListener('wheel', handleWheel);
     }, [phase, isMixing, currentSong, showExtractionModal]);
 
-    // Erreur de playlist
     useEffect(() => {
         if (mixError) {
             navigate('/mode/fillyrics', { state: { error: mixError }, replace: true });
         }
     }, [mixError, navigate]);
 
-    // --- ACTIONS ---
     const handlePlay = useCallback(() => {
         if (audioRef.current) audioRef.current.pause();
         setPhase('playing');
@@ -125,7 +117,6 @@ export default function FillyricsGameScreen() {
 
     const handleRoundEnd = useCallback(
         (won: boolean, points: number, stats: any) => {
-            // Algorithmes d'assistance
             if (!won && stats?.foundWords === 0) consecutiveZeroWordsRef.current += 1;
             else consecutiveZeroWordsRef.current = 0;
 
@@ -158,7 +149,6 @@ export default function FillyricsGameScreen() {
                 }
             };
 
-            // Gestion de l'économie des contrats
             setContracts((prev) => {
                 const newContracts = [...prev];
                 const isPerfect = stats.foundWords === stats.totalWords && stats.totalWords > 0;
@@ -167,7 +157,7 @@ export default function FillyricsGameScreen() {
                     newContracts.shift();
                     consecutivePerfectsRef.current = 0;
                 } else {
-                    newContracts[0] = 30; // Sécurisé = Reset 100%
+                    newContracts[0] = 30;
                     if (isPerfect) {
                         consecutivePerfectsRef.current += 1;
                         if (consecutivePerfectsRef.current >= 3) {
@@ -201,7 +191,6 @@ export default function FillyricsGameScreen() {
 
     return (
         <div className="relative">
-            {/* BOUTON D'EXTRACTION GLOBAL */}
             {(phase === 'preview' || phase === 'playing') && (
                 <div className="fixed bottom-6 left-6 z-50">
                     <Button
@@ -215,7 +204,6 @@ export default function FillyricsGameScreen() {
                 </div>
             )}
 
-            {/* MODALE D'EXTRACTION */}
             <ExtractionModal
                 isOpen={showExtractionModal}
                 onClose={() => setShowExtractionModal(false)}
@@ -225,7 +213,6 @@ export default function FillyricsGameScreen() {
                 }}
             />
 
-            {/* ORCHESTRATION DES VUES */}
             {phase === 'mixing' && <FillyricsBriefing />}
 
             {phase === 'preview' && currentSong && (

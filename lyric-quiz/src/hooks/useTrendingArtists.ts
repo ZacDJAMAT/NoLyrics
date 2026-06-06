@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Artist } from '../types';
 import { getTopArtists } from '../utils/api';
 
@@ -11,7 +11,6 @@ export function useTrendingArtists() {
             try {
                 setIsLoadingTrendingArtists(true);
 
-                // 👉 On délègue à notre API (50 max pour éviter le bug de Deezer)
                 const artists = await getTopArtists(50);
 
                 if (artists && artists.length > 0) {

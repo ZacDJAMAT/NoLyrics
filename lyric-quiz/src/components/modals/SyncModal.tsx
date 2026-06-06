@@ -1,4 +1,3 @@
-// src/components/SyncModal.tsx
 import { useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext.tsx';
 import { supabase } from '../../lib/supabase.ts';
@@ -11,11 +10,9 @@ export default function SyncModal({ onComplete }: SyncModalProps) {
     const { user } = useAuth();
     const [isSyncing, setIsSyncing] = useState<boolean>(false);
 
-    // On récupère l'historique local
     const guestHistoryString = localStorage.getItem('guest_history');
     const guestHistory = guestHistoryString ? JSON.parse(guestHistoryString) : [];
 
-    // Si pas d'historique local ou pas d'utilisateur, on ne montre rien
     if (!user || guestHistory.length === 0) {
         onComplete();
         return null;
@@ -24,7 +21,6 @@ export default function SyncModal({ onComplete }: SyncModalProps) {
     const handleSync = async () => {
         setIsSyncing(true);
         try {
-            // On prépare les données locales pour Supabase en ajoutant l'ID du nouvel utilisateur
             const formattedHistory = guestHistory.map((game: any) => ({
                 user_id: user.id,
                 song_id: game.song_id,
@@ -36,14 +32,12 @@ export default function SyncModal({ onComplete }: SyncModalProps) {
                 created_at: game.created_at,
             }));
 
-            // On envoie tout d'un coup !
             const { error } = await supabase.from('game_history').insert(formattedHistory);
 
             if (error) throw error;
 
-            // Si c'est un succès, on vide le stockage local
             localStorage.removeItem('guest_history');
-            onComplete(); // On ferme la modale
+            onComplete();
         } catch (error) {
             console.error('Erreur lors de la synchronisation :', error);
             alert('Une erreur est survenue lors de la synchronisation.');
@@ -52,7 +46,6 @@ export default function SyncModal({ onComplete }: SyncModalProps) {
     };
 
     const handleDecline = () => {
-        // S'il refuse, on vide le stockage local pour ne plus lui redemander
         localStorage.removeItem('guest_history');
         onComplete();
     };

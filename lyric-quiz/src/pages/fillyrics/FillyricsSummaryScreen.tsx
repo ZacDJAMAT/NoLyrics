@@ -1,16 +1,16 @@
-import { useMemo, useState, useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { motion, Variants } from 'framer-motion';
 import { Song } from '@/types';
 import { Button } from '@/components/ui/button';
 import {
     CheckCircle2,
-    XCircle,
-    RefreshCw,
     Home,
-    Target,
-    Zap,
+    RefreshCw,
     ShieldAlert,
     Sparkles,
+    Target,
+    XCircle,
+    Zap,
 } from 'lucide-react';
 
 export interface FillyricsSummaryScreenProps {
@@ -112,9 +112,7 @@ export default function FillyricsSummaryScreen({
     };
 
     return (
-        // 👉 1. Le conteneur principal ne gère QUE le scroll (plus de flex centré ici)
         <div className="bg-background text-foreground relative min-h-screen w-full overflow-x-hidden overflow-y-auto pb-48">
-            {/* L'ÉNROME TAMPON DE RANG */}
             <div
                 className="pointer-events-none fixed inset-0 z-50 flex transition-all duration-700 ease-in-out"
                 style={{
@@ -148,9 +146,7 @@ export default function FillyricsSummaryScreen({
                 </motion.div>
             </div>
 
-            {/* 👉 2. On crée un sous-conteneur centré (mx-auto) pour le contenu */}
             <div className="mx-auto flex w-full max-w-2xl flex-col items-center p-4 md:p-6">
-                {/* EN-TÊTE : STATISTIQUES GLOBALES */}
                 <motion.div
                     initial={{ opacity: 0, y: -20 }}
                     animate={{ opacity: 1, y: 0 }}
@@ -287,14 +283,12 @@ export default function FillyricsSummaryScreen({
                 </div>
             </div>
 
-            {/* 👉 AJOUT DU pointer-events-none SUR LE CONTENEUR DU BAS */}
             <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: stampDelay + 0.5, duration: 0.5 }}
                 className="pointer-events-none fixed right-0 bottom-0 left-0 z-50 flex w-full flex-col gap-4 bg-gradient-to-t from-black via-black/90 to-transparent p-6 pt-24 sm:flex-row sm:justify-center"
             >
-                {/* 👉 AJOUT DU pointer-events-auto UNIQUEMENT SUR LES BOUTONS */}
                 <Button
                     onClick={onReplay}
                     className="font-titre bg-secondary hover:bg-secondary/80 text-secondary-foreground pointer-events-auto h-14 w-full max-w-sm rounded-2xl text-lg shadow-[0_0_15px_rgba(64,201,255,0.4)]"
