@@ -1,11 +1,10 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { fetchLyrics } from '../utils/api.ts';
-import { parseLyrics, normalizeWord } from '../utils/lyricsParser.ts';
-import { Song, Word, GameStatus } from '../types.ts';
+import { normalizeWord, parseLyrics } from '../utils/lyricsParser.ts';
+import { GameStatus, Song, Word } from '../types.ts';
 import { useAuth } from '../contexts/AuthContext.tsx';
 import { saveGameResult } from '../lib/history.ts';
 
-// NOUVEAU : On remplace onBack par onError pour que l'interface gère l'affichage des erreurs
 export const useGame = (song: Song, onError: (message: string) => void) => {
     const [lyricsData, setLyricsData] = useState<Word[][] | null>(null);
     const [totalWords, setTotalWords] = useState<number>(0);
@@ -23,7 +22,6 @@ export const useGame = (song: Song, onError: (message: string) => void) => {
     const [hasUsedHint, setHasUsedHint] = useState<boolean>(false);
     const [isTimerDisabled, setIsTimerDisabled] = useState<boolean>(false);
 
-    // 1. Initialisation du jeu
     useEffect(() => {
         const initGame = async () => {
             setIsFetchingLyrics(true);
@@ -33,7 +31,6 @@ export const useGame = (song: Song, onError: (message: string) => void) => {
                 const rawLyrics = await fetchLyrics(song.artist.name, song.title);
 
                 if (!rawLyrics) {
-                    // Fini les alert() ! On délègue l'affichage de l'erreur à la vue.
                     onError('Les paroles de cette musique ne sont pas encore disponibles !');
                     return;
                 }
@@ -63,10 +60,9 @@ export const useGame = (song: Song, onError: (message: string) => void) => {
         initGame();
     }, [song, onError]);
 
-    // 2. Gestion du Chronomètre (Décompte)
     useEffect(() => {
         let timer: ReturnType<typeof setInterval>;
-        // NOUVEAU : On ajoute && !isTimerDisabled
+
         if (gameStatus === 'playing' && timeLeft > 0 && !isTimerDisabled) {
             timer = setInterval(() => {
                 setTimeLeft((prev) => prev - 1);
@@ -84,12 +80,10 @@ export const useGame = (song: Song, onError: (message: string) => void) => {
         return `${m}:${s}`;
     }, [timeLeft, isTimerDisabled]);
 
-    // NOUVEAU : On mémorise le calcul du score
     const scorePercentage = useMemo(() => {
         return totalWords > 0 ? Math.round((foundWordsCount / totalWords) * 100) : 0;
     }, [foundWordsCount, totalWords]);
 
-    // NOUVEAU : Extraction des mots non trouvés (sans doublons) pour les statistiques
     const getMissingWords = useCallback(() => {
         if (!lyricsData) return [];
         const missing = new Set<string>();
@@ -103,14 +97,11 @@ export const useGame = (song: Song, onError: (message: string) => void) => {
         return Array.from(missing);
     }, [lyricsData]);
 
-    // NOUVEAU : La mécanique de l'indice (75% des mots restants)
     const applyHint = useCallback(() => {
         if (!lyricsData || hasUsedHint || gameStatus !== 'playing') return;
 
-        // On bloque l'indice pour le reste de la partie
         setHasUsedHint(true);
 
-        // 1. On liste tous les mots qui n'ont pas encore été trouvés
         const unfoundIndices: { l: number; w: number }[] = [];
         lyricsData.forEach((line, lIndex) => {
             line.forEach((word, wIndex) => {
@@ -120,12 +111,10 @@ export const useGame = (song: Song, onError: (message: string) => void) => {
             });
         });
 
-        // 2. On mélange la liste et on en garde 75%
         const shuffled = [...unfoundIndices].sort(() => 0.5 - Math.random());
         const wordsToHintCount = Math.floor(shuffled.length * 0.75);
         const indicesToHint = shuffled.slice(0, wordsToHintCount);
 
-        // 3. On met à jour la grille de jeu avec la propriété isHinted = true
         setLyricsData((prevData) => {
             if (!prevData) return prevData;
             const newData = prevData.map((line) => line.map((w) => ({ ...w })));
@@ -137,7 +126,6 @@ export const useGame = (song: Song, onError: (message: string) => void) => {
     }, [lyricsData, hasUsedHint, gameStatus]);
 
     useEffect(() => {
-        // NOUVEAU : && !isTimerDisabled
         if (timeLeft === 0 && gameStatus === 'playing' && !isTimerDisabled) {
             setGameStatus(scorePercentage >= 100 ? 'won' : 'lost');
         }
@@ -147,8 +135,6 @@ export const useGame = (song: Song, onError: (message: string) => void) => {
         setGameStatus('playing');
     }, []);
 
-    // 3. Gestion de l'input utilisateur
-    // NOUVEAU : On ne demande plus un événement HTML, mais juste le texte tapé !
     const handleInputChange = useCallback(
         (text: string) => {
             if (gameStatus === 'ready') {
@@ -199,10 +185,8 @@ export const useGame = (song: Song, onError: (message: string) => void) => {
 
     useEffect(() => {
         if ((gameStatus === 'won' || gameStatus === 'lost') && !hasSaved) {
-            // On calcule les mots manquants (vide si victoire à 100%)
             const missingWords = foundWordsCount === totalWords ? [] : getMissingWords();
 
-            // On envoie les nouvelles données !
             saveGameResult(
                 user,
                 song,
@@ -242,21 +226,19 @@ export const useGame = (song: Song, onError: (message: string) => void) => {
         setHasUsedHint(false);
         setIsTimerDisabled(false);
 
-        // --- LA CORRECTION DU CHRONO EST ICI ---
         const audioDuration = song.duration || 180;
         const baseTime = audioDuration + totalWords * 1.65;
         const MAX_TIME = 3600;
         const calculatedTime = Math.floor(MAX_TIME * (1 - Math.exp(-baseTime / MAX_TIME)));
 
         setTimeLeft(calculatedTime);
-        // ---------------------------------------
 
         setGameStatus('ready');
     }, [lyricsData, song, totalWords]);
 
     const disableTimer = useCallback(() => {
         setIsTimerDisabled(true);
-        setTimeLeft(-1); // La fameuse valeur magique pour tes futures statistiques !
+        setTimeLeft(-1);
     }, []);
 
     return {

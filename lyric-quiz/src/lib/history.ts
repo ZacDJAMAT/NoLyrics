@@ -27,9 +27,7 @@ export const saveGameResult = async (
                 missing_words: missingWords,
             },
         ]);
-    } catch {
-        // Échec silencieux
-    }
+    } catch {}
 };
 
 export const saveFillyricsResult = async (
@@ -40,8 +38,8 @@ export const saveFillyricsResult = async (
     targetWords: number,
     status: GameStatus,
     sessionId: string,
-    roundIndex: number, // 👈 Nouveau paramètre
-    speedMultiplier: number // 👈 Nouveau paramètre
+    roundIndex: number,
+    speedMultiplier: number
 ) => {
     if (!user) return;
 
@@ -56,8 +54,8 @@ export const saveFillyricsResult = async (
                 points: points,
                 contract_threshold: threshold,
                 target_words: targetWords,
-                round_index: roundIndex, // 👈 Nouvelle colonne
-                speed_multiplier: speedMultiplier, // 👈 Nouvelle colonne
+                round_index: roundIndex,
+                speed_multiplier: speedMultiplier,
                 status: status === 'won' ? 'won' : 'lost',
             },
         ]);
@@ -69,7 +67,7 @@ export const saveFillyricsResult = async (
 export const trackUserEvent = async (
     user: User | null,
     songId: string | number,
-    artistName: string, // 👈 NOUVEAU
+    artistName: string,
     actionType: 'skip' | 'commit' | 'won' | 'lost',
     durationMs: number
 ) => {
@@ -80,7 +78,7 @@ export const trackUserEvent = async (
             {
                 user_id: user.id,
                 song_id: songId.toString(),
-                artist_name: artistName, // 👈 NOUVEAU
+                artist_name: artistName,
                 action_type: actionType,
                 duration_ms: durationMs,
             },
@@ -96,7 +94,6 @@ export const getSmartArtists = async (user: User | null): Promise<string[]> => {
         const { data, error } = await supabase.rpc('get_smart_artists_v2', { p_user_id: user.id });
         if (error || !data) return [];
 
-        // On ne garde que les artistes que l'utilisateur n'a pas rejetés massivement (score >= 0)
         return data
             .filter((row: any) => row.affinity_score >= 0)
             .map((row: any) => row.artist_name);
@@ -106,11 +103,9 @@ export const getSmartArtists = async (user: User | null): Promise<string[]> => {
     }
 };
 
-// ⚡ NOUVEAU : Le Défibrillateur (Trouver une victoire passée)
 export const getEasyWinSongId = async (user: User | null): Promise<string | null> => {
     if (!user) return null;
     try {
-        // On cherche jusqu'à 20 victoires passées du joueur
         const { data, error } = await supabase
             .from('history_fillyrics')
             .select('song_id')
@@ -120,7 +115,6 @@ export const getEasyWinSongId = async (user: User | null): Promise<string | null
 
         if (error || !data || data.length === 0) return null;
 
-        // On en tire une au hasard pour créer la surprise positive
         const randomTrack = data[Math.floor(Math.random() * data.length)];
         return randomTrack.song_id;
     } catch (err) {
@@ -129,7 +123,6 @@ export const getEasyWinSongId = async (user: User | null): Promise<string | null
     }
 };
 
-// ⚡ NOUVEAU : Sauvegarde d'un round du Blind Test Extrême (Mis à jour)
 export const saveBlindTestResult = async (
     user: User | null,
     sessionId: string,
@@ -138,10 +131,10 @@ export const saveBlindTestResult = async (
     status: 'won' | 'lost',
     timeLeft: number,
     pointsEarned: number,
-    artistId: string, // 👈 NOUVEAU
-    artistImage: string // 👈 NOUVEAU
+    artistId: string,
+    artistImage: string
 ) => {
-    if (!user) return; // Les guests ont un `user`, donc ça passera !
+    if (!user) return;
 
     try {
         await supabase.from('history_blindtest').insert([
@@ -155,8 +148,8 @@ export const saveBlindTestResult = async (
                 status: status,
                 time_left: timeLeft,
                 points_earned: pointsEarned,
-                artist_id: artistId, // 👈 NOUVEAU
-                artist_image: artistImage, // 👈 NOUVEAU
+                artist_id: artistId,
+                artist_image: artistImage,
             },
         ]);
     } catch (error) {
@@ -164,7 +157,6 @@ export const saveBlindTestResult = async (
     }
 };
 
-// ⚡ NOUVEAU : Sauvegarde d'une SESSION de Blind Test (Intention initiale)
 export const saveBlindTestSession = async (
     user: User | null,
     sessionId: string,
@@ -177,7 +169,7 @@ export const saveBlindTestSession = async (
             {
                 session_id: sessionId,
                 user_id: user.id,
-                selected_artists: selection, // Supabase va automatiquement le transformer en JSONB
+                selected_artists: selection,
             },
         ]);
     } catch (error) {
@@ -185,13 +177,9 @@ export const saveBlindTestSession = async (
     }
 };
 
-// ==============================================================
-// 🧠 ALGORITHME DE RÉCUPÉRATION DES PARTIES RÉCENTES (BLIND TEST)
-// ==============================================================
-
 export interface RecentGame {
     id: string;
-    artists: any[]; // Notre tableau d'artistes
+    artists: any[];
     timestamp: number;
 }
 
@@ -199,7 +187,6 @@ export const getRecentBlindTestSessions = async (user: User | null): Promise<Rec
     if (!user) return [];
 
     try {
-        // 1. On récupère un plus grand lot (ex: 30) pour avoir de la marge lors du filtrage
         const { data, error } = await supabase
             .from('blindtest_sessions')
             .select('session_id, selected_artists, created_at')
@@ -212,29 +199,25 @@ export const getRecentBlindTestSessions = async (user: User | null): Promise<Rec
             return [];
         }
 
-        // 2. On filtre pour ne garder que les combinaisons UNIQUES
         const recentGames: RecentGame[] = [];
         const seenCombos = new Set<string>();
 
         for (const row of data) {
-            // On crée une empreinte unique en triant les IDs des artistes (ex: "123-456")
             const comboId = row.selected_artists
                 .map((a: any) => a.id)
                 .sort()
                 .join('-');
 
-            // Si on n'a jamais vu cette combinaison précise, on l'ajoute
             if (!seenCombos.has(comboId)) {
                 seenCombos.add(comboId);
 
                 recentGames.push({
-                    id: row.session_id, // L'ID de la session la plus récente pour cette combo
+                    id: row.session_id,
                     artists: row.selected_artists,
                     timestamp: new Date(row.created_at).getTime(),
                 });
             }
 
-            // On s'arrête net dès qu'on a nos 5 cartes uniques
             if (recentGames.length >= 5) break;
         }
 

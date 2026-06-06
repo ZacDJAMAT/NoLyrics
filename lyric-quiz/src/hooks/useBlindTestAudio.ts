@@ -1,13 +1,12 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 export const useBlindTestAudio = (url: string | null) => {
     const audioRef = useRef<HTMLAudioElement | null>(null);
     const [isReady, setIsReady] = useState(false);
     const [isPlaying, setIsPlaying] = useState(false);
-    const [hasError, setHasError] = useState(false); // 👈 NOUVEL ÉTAT
+    const [hasError, setHasError] = useState(false);
 
     useEffect(() => {
-        // Reset global à chaque nouvelle musique
         setIsReady(false);
         setHasError(false);
         setIsPlaying(false);
@@ -28,7 +27,7 @@ export const useBlindTestAudio = (url: string | null) => {
         const handleError = () => {
             console.warn('⚠️ Lien audio mort ou bloqué :', url);
             setHasError(true);
-            setIsReady(false); // On empêche la lecture !
+            setIsReady(false);
         };
 
         audio.addEventListener('canplay', handleReady);
@@ -47,7 +46,7 @@ export const useBlindTestAudio = (url: string | null) => {
             audio.removeEventListener('loadeddata', handleReady);
             audio.removeEventListener('error', handleError);
             audio.pause();
-            audio.removeAttribute('src'); // Nettoyage plus propre que src = ''
+            audio.removeAttribute('src');
             audioRef.current = null;
         };
     }, [url]);
@@ -61,9 +60,7 @@ export const useBlindTestAudio = (url: string | null) => {
 
             try {
                 if (audio.currentTime > 0) audio.currentTime = 0;
-            } catch (e) {
-                // Ignoré silencieusement
-            }
+            } catch (e) {}
 
             audio
                 .play()
@@ -71,7 +68,7 @@ export const useBlindTestAudio = (url: string | null) => {
                     setTimeout(() => {
                         audio.pause();
                         setIsPlaying(false);
-                    }, customDurationMs); // 👈 On utilise la durée dynamique ici !
+                    }, customDurationMs);
                 })
                 .catch((err) => {
                     console.error('❌ Erreur de lecture :', err);
@@ -82,5 +79,5 @@ export const useBlindTestAudio = (url: string | null) => {
         [isReady, isPlaying, hasError]
     );
 
-    return { isReady, isPlaying, playSnippet, hasError }; // 👈 On exporte l'erreur
+    return { isReady, isPlaying, playSnippet, hasError };
 };

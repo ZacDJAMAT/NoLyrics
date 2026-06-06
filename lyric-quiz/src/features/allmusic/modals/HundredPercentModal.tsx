@@ -9,7 +9,7 @@ import {
     AlertDialogTitle,
 } from '../../../components/ui/alert-dialog.tsx';
 
-import { Target, Trophy, Search } from 'lucide-react';
+import { Search, Target, Trophy } from 'lucide-react';
 
 interface HundredPercentModalProps {
     onFinish: () => void;
@@ -21,7 +21,6 @@ export default function HundredPercentModal({ onFinish, onContinue }: HundredPer
         <AlertDialog open={true} onOpenChange={(isOpen) => !isOpen && onContinue()}>
             <AlertDialogContent className="glass-modal w-[95vw] max-w-md rounded-[2rem] p-6 sm:p-8">
                 <AlertDialogHeader>
-                    {/* Utilisation de Flexbox pour aligner l'icône et le texte proprement */}
                     <AlertDialogTitle className="titre-neon-primary flex items-center justify-center gap-3 text-2xl sm:text-3xl">
                         <Target className="text-primary h-7 w-7 sm:h-8 sm:w-8" strokeWidth={2.5} />
                         <span>Objectif Atteint !</span>

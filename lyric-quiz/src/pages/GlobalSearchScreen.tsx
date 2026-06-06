@@ -38,7 +38,7 @@ export default function GlobalSearchScreen() {
                         <SongCard
                             key={song.id}
                             song={song}
-                            onClick={() => {}} // Rien au clic
+                            onClick={() => {}}
                             isFavorite={isFavorite}
                             onToggleFavorite={onToggleFav}
                         />
@@ -47,7 +47,7 @@ export default function GlobalSearchScreen() {
                         <ArtistCard
                             key={artist.id}
                             artist={artist}
-                            onClick={() => {}} // Rien au clic
+                            onClick={() => {}}
                             isFavorite={isFavorite}
                             onToggleFavorite={onToggleFav}
                         />

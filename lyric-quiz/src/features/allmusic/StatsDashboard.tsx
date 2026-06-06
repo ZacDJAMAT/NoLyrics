@@ -1,5 +1,5 @@
-import { useState, useMemo } from 'react';
-import { Search, ArrowLeft, CheckCircle2, XCircle, TrendingUp, ChevronDown } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { ArrowLeft, CheckCircle2, ChevronDown, Search, TrendingUp, XCircle } from 'lucide-react';
 import { Input } from '../../components/ui/input.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Word } from '../../types.ts';
@@ -14,7 +14,6 @@ interface StatsDashboardProps {
 
 type SortOption = 'global-desc' | 'global-asc' | 'personal' | 'alpha-asc';
 
-// Définition de nos options de tri pour le menu
 const SORT_OPTIONS = [
     { value: 'personal', label: 'Mes erreurs en premier' },
     { value: 'global-asc', label: 'Plus difficiles globaux' },
@@ -25,7 +24,7 @@ const SORT_OPTIONS = [
 export default function StatsDashboard({ lyricsData, globalStats, onClose }: StatsDashboardProps) {
     const [searchQuery, setSearchQuery] = useState('');
     const [sortBy, setSortBy] = useState<SortOption>('personal');
-    // NOUVEAU : État pour ouvrir/fermer notre menu déroulant personnalisé
+
     const [isSortOpen, setIsSortOpen] = useState(false);
 
     const uniqueWords = useMemo(() => {
@@ -84,7 +83,6 @@ export default function StatsDashboard({ lyricsData, globalStats, onClose }: Sta
 
     return (
         <div className="animate-in fade-in zoom-in-95 flex h-full w-full flex-col gap-6 duration-500">
-            {/* HEADER ET BARRE D'OUTILS */}
             <div className="glass-panel sticky top-0 z-20 flex flex-col gap-4 p-4 md:p-6">
                 <div className="flex items-center justify-between">
                     <h2 className="titre-neon-secondary flex items-center gap-3 text-2xl md:text-3xl">
@@ -105,7 +103,6 @@ export default function StatsDashboard({ lyricsData, globalStats, onClose }: Sta
                 </div>
 
                 <div className="flex flex-col gap-3 sm:flex-row">
-                    {/* Recherche */}
                     <div className="relative flex-1">
                         <Search className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
                         <Input
@@ -116,11 +113,9 @@ export default function StatsDashboard({ lyricsData, globalStats, onClose }: Sta
                         />
                     </div>
 
-                    {/* MENU DE TRI PERSONNALISÉ (Glassmorphism) */}
                     <div className="relative w-full sm:w-64">
                         <button
                             onClick={() => setIsSortOpen(!isSortOpen)}
-                            /* SUPPRESSION DU ONBLUR ICI */
                             className="text-foreground font-texte focus:ring-secondary/50 flex h-12 w-full items-center justify-between rounded-xl border border-white/10 bg-black/40 px-4 py-2 transition-colors hover:bg-white/5 focus:ring-2 focus:outline-none"
                         >
                             <span className="truncate">
@@ -131,10 +126,8 @@ export default function StatsDashboard({ lyricsData, globalStats, onClose }: Sta
                             />
                         </button>
 
-                        {/* La liste déroulante flottante */}
                         {isSortOpen && (
                             <>
-                                {/* NOUVEAU : Overlay invisible pour capter le clic en dehors sans bloquer les clics internes */}
                                 <div
                                     className="fixed inset-0 z-40"
                                     onClick={() => setIsSortOpen(false)}
@@ -146,7 +139,7 @@ export default function StatsDashboard({ lyricsData, globalStats, onClose }: Sta
                                             key={option.value}
                                             onClick={() => {
                                                 setSortBy(option.value as SortOption);
-                                                setIsSortOpen(false); // On ferme le menu manuellement après le tri
+                                                setIsSortOpen(false);
                                             }}
                                             className={`font-texte relative z-50 flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm transition-all ${
                                                 sortBy === option.value
@@ -167,7 +160,6 @@ export default function StatsDashboard({ lyricsData, globalStats, onClose }: Sta
                 </div>
             </div>
 
-            {/* GRILLE DES MOTS */}
             <div className="grid grid-cols-2 gap-3 pb-20 sm:grid-cols-3 md:grid-cols-4 md:gap-4 lg:grid-cols-5">
                 {filteredAndSortedWords.map((wordData, index) => {
                     const isPerfect = wordData.globalSuccess === 100;

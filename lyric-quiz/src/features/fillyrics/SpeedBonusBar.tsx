@@ -6,7 +6,6 @@ interface SpeedBonusBarProps {
 export default function SpeedBonusBar({ multiplier, seconds }: SpeedBonusBarProps) {
     const isCritical = multiplier < 0.25;
 
-    // 👉 CALCUL DYNAMIQUE DE LA COULEUR : 120 = Vert (Emerald), 0 = Rouge (Destructive)
     const hue = Math.max(0, multiplier * 120);
     const colorStyle = `hsl(${hue}, 80%, 50%)`;
     const shadowStyle = `0 0 15px hsl(${hue}, 80%, 50%, 0.8)`;
@@ -25,9 +24,7 @@ export default function SpeedBonusBar({ multiplier, seconds }: SpeedBonusBarProp
                 </span>
             </div>
 
-            {/* Le Rail */}
             <div className="relative h-2 w-full rounded-full border border-white/5 bg-white/5 p-[2px]">
-                {/* Le Laser d'Énergie qui change de couleur */}
                 <div
                     className="relative h-full rounded-full transition-all duration-1000 ease-linear"
                     style={{

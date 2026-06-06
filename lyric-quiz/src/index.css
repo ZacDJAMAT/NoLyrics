@@ -4,7 +4,7 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* 1. DÉCLARATION DES POLICES */
+
 @font-face {
     font-family: 'Titre';
     src: url('./assets/fonts/Rubik-VariableFont_wght.ttf') format('opentype');
@@ -21,7 +21,7 @@
     font-display: swap;
 }
 
-/* 2. CONFIGURATION DU THÈME (Au premier niveau) */
+
 @theme {
     --color-background: var(--background);
     --color-foreground: var(--foreground);
@@ -49,7 +49,7 @@
     --font-sans: 'Texte', sans-serif;
 }
 
-/* 3. VARIABLES DE COULEURS ET STYLES DE BASE */
+
 @layer base {
     [class*="font-titre"] {
         letter-spacing: 0.05em;
@@ -58,7 +58,7 @@
     :root {
         --background: #050007;
 
-        /* DÉGRADÉ MOBILE : Forme elliptique étirée vers le bas (100%) pour couvrir tout le téléphone */
+
         --bg-gradient: radial-gradient(
                 ellipse at top,
                 rgba(232, 28, 255, 0.35) 0%,
@@ -91,7 +91,7 @@
         --border: rgba(255, 255, 255, 0.12);
     }
 
-    /* DÉGRADÉ PC : On remet ton réglage circulaire d'origine pour les grands écrans */
+
     @media (min-width: 768px) {
         :root {
             --bg-gradient: radial-gradient(
@@ -122,57 +122,54 @@
 }
 
 
-/* 5. COMPOSANTS CENTRALISÉS */
 @layer components {
     .glass-panel {
         @apply bg-card/30 rounded-3xl border border-white/5 backdrop-blur-xl shadow-[0_20px_50px_rgba(0,0,0,0.2)];
     }
+
     .glass-modal {
         @apply bg-popover/95 backdrop-blur-2xl border border-white/10 rounded-3xl shadow-[0_0_50px_rgba(232,28,255,0.15)];
     }
 
-    /* --- TITRES 3D RÉTRO-ARCADE & NÉON --- */
+
     .titre-neon-primary {
         @apply font-titre text-primary;
-        /* 1. Tranches claires, 2. Tranches sombres, 3. Ombre de fond, 4. Halo lumineux global */
-        text-shadow:
-                1px 1px 0 #9a12a8,
-                2px 2px 0 #9a12a8,
-                3px 3px 0 #5c0966,
-                4px 4px 0 #5c0966,
-                5px 5px 0 #2e0333,
-                6px 6px 10px rgba(232, 28, 255, 0.4),
-                0 0 20px rgba(232, 28, 255, 0.6);
+
+        text-shadow: 1px 1px 0 #9a12a8,
+        2px 2px 0 #9a12a8,
+        3px 3px 0 #5c0966,
+        4px 4px 0 #5c0966,
+        5px 5px 0 #2e0333,
+        6px 6px 10px rgba(232, 28, 255, 0.4),
+        0 0 20px rgba(232, 28, 255, 0.6);
     }
 
     .titre-neon-secondary {
         @apply font-titre text-secondary;
-        text-shadow:
-                1px 1px 0 #1e87ab,
-                2px 2px 0 #1e87ab,
-                3px 3px 0 #11536b,
-                4px 4px 0 #11536b,
-                5px 5px 0 #082d3b,
-                6px 6px 10px rgba(64, 201, 255, 0.4),
-                0 0 20px rgba(64, 201, 255, 0.6);
+        text-shadow: 1px 1px 0 #1e87ab,
+        2px 2px 0 #1e87ab,
+        3px 3px 0 #11536b,
+        4px 4px 0 #11536b,
+        5px 5px 0 #082d3b,
+        6px 6px 10px rgba(64, 201, 255, 0.4),
+        0 0 20px rgba(64, 201, 255, 0.6);
     }
 
     .titre-neon-destructive {
         @apply font-titre text-destructive;
-        text-shadow:
-                1px 1px 0 #b31739,
-                2px 2px 0 #b31739,
-                3px 3px 0 #700d22,
-                4px 4px 0 #700d22,
-                5px 5px 0 #38040f,
-                6px 6px 10px rgba(255, 42, 95, 0.4),
-                0 0 20px rgba(255, 42, 95, 0.6);
+        text-shadow: 1px 1px 0 #b31739,
+        2px 2px 0 #b31739,
+        3px 3px 0 #700d22,
+        4px 4px 0 #700d22,
+        5px 5px 0 #38040f,
+        6px 6px 10px rgba(255, 42, 95, 0.4),
+        0 0 20px rgba(255, 42, 95, 0.6);
     }
 
-    /* --- TEXTES NÉON (Plus subtils, police texte) --- */
+
     .text-neon-primary {
         @apply font-texte text-primary;
-        /* Un halo très resserré (4px) pour ne pas faire d'effet "nuage/fond" */
+
         text-shadow: 0 0 4px rgba(232, 28, 255, 0.8);
     }
 
@@ -196,7 +193,7 @@
     }
 }
 
-/* 4. ANIMATIONS */
+
 @keyframes fly-up-fade {
     0% {
         opacity: 1;

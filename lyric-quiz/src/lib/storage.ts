@@ -1,9 +1,4 @@
-// src/lib/storage.ts
-// C'est notre adaptateur central. Si un jour on passe sur React Native,
-// on modifiera uniquement CE fichier (ex: en remplaçant localStorage par AsyncStorage).
-
 export const Storage = {
-    // ---- MÉTHODES GÉNÉRIQUES ----
     setItem: (key: string, value: string): void => {
         try {
             localStorage.setItem(key, value);
@@ -28,9 +23,6 @@ export const Storage = {
         }
     },
 
-    // ---- MÉTHODES SPÉCIFIQUES (Pour simplifier le code ailleurs) ----
-
-    // Gérer le statut d'invité
     setGuestStatus: (isGuest: boolean): void => {
         if (isGuest) {
             Storage.setItem('isGuest', 'true');
@@ -43,7 +35,6 @@ export const Storage = {
         return Storage.getItem('isGuest') === 'true';
     },
 
-    // Gérer l'historique des invités
     getGuestHistory: (): any[] => {
         const history = Storage.getItem('guest_history');
         return history ? JSON.parse(history) : [];
@@ -53,5 +44,5 @@ export const Storage = {
         const currentHistory = Storage.getGuestHistory();
         currentHistory.push(historyData);
         Storage.setItem('guest_history', JSON.stringify(currentHistory));
-    }
+    },
 };

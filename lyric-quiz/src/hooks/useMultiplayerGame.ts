@@ -1,16 +1,16 @@
-import { useState, useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import {
-    subscribeToMatch,
     abandonMatch,
-    setRematchId,
     createMatch,
-    joinMatch,
     forceFinishMatch,
-    updateMatchSync,
-    setPlayerFinished,
+    joinMatch,
     recordPlayerGuess,
+    setPlayerFinished,
+    setRematchId,
+    subscribeToMatch,
+    updateMatchSync,
 } from '@/lib/multiplayer';
 import { getArtistTopTracks } from '@/utils/api';
 import { MultiplayerMatch, Song } from '@/types';
@@ -19,14 +19,12 @@ import { useBlindTestAudio } from '@/hooks/useBlindTestAudio';
 export function useMultiplayerGame(matchId: string | undefined, user: any) {
     const navigate = useNavigate();
 
-    // 1. ÉTATS GLOBAUX
     const [match, setMatch] = useState<MultiplayerMatch | null>(null);
     const [showEndScreen, setShowEndScreen] = useState(false);
     const [isCreatingRematch, setIsCreatingRematch] = useState(false);
     const [isJoiningRematch, setIsJoiningRematch] = useState(false);
 
-    // 2. ÉTATS LOCAUX
-    const [timeLeft, setTimeLeft] = useState<number | null>(null); // 👈 BUG CORRIGÉ : Initialisé à null
+    const [timeLeft, setTimeLeft] = useState<number | null>(null);
     const [hintsUsed, setHintsUsed] = useState(0);
     const [currentDurationMs, setCurrentDurationMs] = useState(1500);
 
@@ -47,12 +45,10 @@ export function useMultiplayerGame(matchId: string | undefined, user: any) {
     const localGuessRef = useRef(localGuessStatus);
 
     const [hasInteracted, setHasInteracted] = useState(() => {
-        // 1. API moderne (Chrome, Edge, Safari) : Sait précisément si on a déjà cliqué dans cet onglet
         if (typeof navigator !== 'undefined' && 'userActivation' in navigator) {
             return (navigator as any).userActivation.hasBeenActive;
         }
 
-        // 2. Fallback (Firefox ou anciens) : On vérifie si la page vient de subir un F5 (Reload)
         if (typeof window !== 'undefined' && performance) {
             const navEntries = performance.getEntriesByType('navigation');
             if (navEntries.length > 0) {
@@ -60,7 +56,6 @@ export function useMultiplayerGame(matchId: string | undefined, user: any) {
             }
         }
 
-        // 3. Par défaut, on autorise car on vient de cliquer sur "Lancer" dans le Lobby
         return true;
     });
 
@@ -74,7 +69,6 @@ export function useMultiplayerGame(matchId: string | undefined, user: any) {
         };
     }, []);
 
-    // 3. VARIABLES DÉRIVÉES
     const isHost = user?.id === match?.host_id;
     const isPlayer = user && match ? !!match.players[user.id] : false;
     const isSpectator = !isPlayer;
@@ -87,14 +81,8 @@ export function useMultiplayerGame(matchId: string | undefined, user: any) {
     const sortedPlayers = [...playersList].sort((a, b) => b.score - a.score);
     const topPlayer = sortedPlayers.length > 0 ? sortedPlayers[0] : null;
 
-    // 4. AUDIO
     const audio = useBlindTestAudio(currentSong?.preview || null);
 
-    // =========================================================================
-    // ⚙️ EFFETS ET LOGIQUE DE SYNCHRONISATION
-    // =========================================================================
-
-    // Fetch Initial et Realtime
     useEffect(() => {
         if (!matchId) return;
         const fetchMatch = async () => {
@@ -121,7 +109,6 @@ export function useMultiplayerGame(matchId: string | undefined, user: any) {
         return () => unsubscribe();
     }, [matchId]);
 
-    // Sauvegarde anti-F5
     useEffect(() => {
         if (matchId) {
             sessionStorage.setItem(`match_${matchId}_lives`, lives.toString());
@@ -130,7 +117,6 @@ export function useMultiplayerGame(matchId: string | undefined, user: any) {
         localGuessRef.current = localGuessStatus;
     }, [lives, localGuessStatus, matchId]);
 
-    // Chronomètre Absolu
     useEffect(() => {
         if (!match?.sync_round_ends_at || match.status !== 'playing') return;
         const updateTimer = () => {
@@ -143,7 +129,6 @@ export function useMultiplayerGame(matchId: string | undefined, user: any) {
         return () => clearInterval(interval);
     }, [match?.sync_round_ends_at, match?.status]);
 
-    // Maître du Jeu (Hôte)
     const hasTriggeredTransition = useRef(-1);
     const hasTriggeredNextRound = useRef(-1);
 
@@ -153,18 +138,14 @@ export function useMultiplayerGame(matchId: string | undefined, user: any) {
         const now = new Date().getTime();
         const endsAt = new Date(match.sync_round_ends_at).getTime();
 
-        // 👉 DÉTECTION DU FAST-FORWARD (Zapper l'attente)
-        // 1. On récupère uniquement les joueurs actifs (vivants et présents)
         const activePlayers = Object.values(match.players).filter(
             (p) => !p.has_abandoned && !p.has_finished
         );
 
-        // 2. On vérifie si TOUS ces joueurs ont répondu à la piste actuelle
         const allAnswered =
             activePlayers.length > 0 &&
             activePlayers.every((p) => p.last_answered_round === currentRoundIndex);
 
-        // 👉 LA CORRECTION EST ICI :
         const fastForward = match.sync_round_status === 'playing' && allAnswered;
 
         const isActuallyExpired = now >= endsAt || fastForward;
@@ -193,7 +174,6 @@ export function useMultiplayerGame(matchId: string | undefined, user: any) {
         }
     }, [timeLeft, isHost, match, currentRoundIndex]);
 
-    // Réinitialisation au changement de round
     const prevRoundIndex = useRef(-1);
     useEffect(() => {
         if (!match) return;
@@ -206,7 +186,6 @@ export function useMultiplayerGame(matchId: string | undefined, user: any) {
         }
     }, [currentRoundIndex, match?.sync_round_status]);
 
-    // Perte de vie (Temps écoulé)
     useEffect(() => {
         if (!match || match.sync_round_status !== 'transition') return;
         if (localGuessRef.current === 'idle') {
@@ -214,7 +193,7 @@ export function useMultiplayerGame(matchId: string | undefined, user: any) {
             if (!isSpectator) {
                 setLives((prev) => {
                     const newLives = Math.max(0, prev - 1);
-                    // 👉 NOUVEAU : Si on meurt, on prévient le serveur !
+
                     if (newLives === 0 && user) setPlayerFinished(match.id, user.id);
                     return newLives;
                 });
@@ -222,7 +201,6 @@ export function useMultiplayerGame(matchId: string | undefined, user: any) {
         }
     }, [match?.sync_round_status, isSpectator, match?.id, user?.id]);
 
-    // Auto-play
     useEffect(() => {
         if (
             audio.isReady &&
@@ -244,7 +222,6 @@ export function useMultiplayerGame(matchId: string | undefined, user: any) {
         hasInteracted,
     ]);
 
-    // Timeout (15min) & Fin
     useEffect(() => {
         if (!match || match.status !== 'playing' || !match.started_at) return;
         const checkTimeout = () => {
@@ -259,7 +236,6 @@ export function useMultiplayerGame(matchId: string | undefined, user: any) {
         if (match?.status === 'finished' && !showEndScreen) setShowEndScreen(true);
     }, [match?.status, showEndScreen]);
 
-    // Protection F5/Quitter
     useEffect(() => {
         if (!matchId || isSpectator || showEndScreen) return;
         const handleBeforeUnload = (e: BeforeUnloadEvent) => {
@@ -275,10 +251,6 @@ export function useMultiplayerGame(matchId: string | undefined, user: any) {
             window.removeEventListener('unload', handleUnload);
         };
     }, [matchId, isSpectator, showEndScreen, user]);
-
-    // =========================================================================
-    // 🎮 ACTIONS UTILISATEUR
-    // =========================================================================
 
     const handleHintClick = () => {
         if (hintsUsed >= 5 || localGuessStatus !== 'idle' || effectiveLives === 0) return;
@@ -306,7 +278,7 @@ export function useMultiplayerGame(matchId: string | undefined, user: any) {
         if (isCorrect) {
             setLocalGuessStatus('won');
             const pointsEarned = 500 - hintsUsed * 50;
-            // 👉 NOUVEAU : On enregistre le succès et on prévient qu'on a fini
+
             recordPlayerGuess(match.id, user!.id, currentDbScore + pointsEarned, currentRoundIndex);
         } else {
             setLocalGuessStatus('lost');
@@ -315,7 +287,7 @@ export function useMultiplayerGame(matchId: string | undefined, user: any) {
                 if (newLives === 0) setPlayerFinished(match.id, user!.id);
                 return newLives;
             });
-            // 👉 NOUVEAU : On prévient le serveur même si on s'est trompé !
+
             recordPlayerGuess(match.id, user!.id, currentDbScore, currentRoundIndex);
         }
     };
@@ -388,7 +360,6 @@ export function useMultiplayerGame(matchId: string | undefined, user: any) {
         else setIsJoiningRematch(false);
     };
 
-    // On retourne un objet structuré proprement
     return {
         state: {
             match,

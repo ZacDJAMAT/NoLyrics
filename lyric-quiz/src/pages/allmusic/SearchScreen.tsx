@@ -13,24 +13,20 @@ export default function SearchScreen() {
     const { modeId } = useParams();
     const [bestScores, setBestScores] = useState<Record<string, number>>({});
 
-    // 1. Cette fonction est appelée par SharedSearch à chaque fois que la page ou la recherche change
     const handleDisplayedItemsChange = async (items: any[]) => {
         if (items.length === 0) {
             setBestScores({});
             return;
         }
 
-        // On vérifie si l'utilisateur est connecté
         const {
             data: { user },
         } = await supabase.auth.getUser();
         if (!user) return;
 
-        // On extrait les IDs des musiques affichées (en ignorant les artistes s'il y en avait)
         const songIds = items.filter((item) => item.title).map((song) => song.id.toString());
         if (songIds.length === 0) return;
 
-        // On va chercher les scores uniquement pour ces musiques
         const { data, error } = await supabase
             .from('game_history')
             .select('song_id, score_percentage')
@@ -54,7 +50,6 @@ export default function SearchScreen() {
         }
     };
 
-    // 2. On prépare l'en-tête spécifique à NAllMusic
     const headerChildren = (
         <div className="border-border relative mb-8 flex flex-col items-center border-b pb-8">
             <div className="absolute top-0 left-0 z-20">
@@ -72,7 +67,7 @@ export default function SearchScreen() {
             </div>
 
             <h1 className="font-titre titre-neon-primary mt-12 mb-2 text-center text-5xl tracking-widest drop-shadow-[0_0_20px_rgba(232,28,255,0.4)] sm:text-6xl md:mb-4 md:text-8xl">
-                NoLyrics
+                ALLyrics
             </h1>
         </div>
     );
@@ -80,11 +75,10 @@ export default function SearchScreen() {
     return (
         <div className="bg-background text-foreground selection:bg-primary selection:text-primary-foreground min-h-screen p-4 pb-12 font-sans md:p-6">
             <SharedSearch
-                allowedTabs={['songs']} // NAllMusic ne cherche QUE des musiques
+                allowedTabs={['songs']}
                 defaultTab="songs"
                 headerChildren={headerChildren}
-                onDisplayedItemsChange={handleDisplayedItemsChange} // On écoute les changements
-                // L'Inversion de Contrôle : On dessine la carte avec la redirection vers le jeu et le badge de score !
+                onDisplayedItemsChange={handleDisplayedItemsChange}
                 renderSongCard={(song, isFavorite, onToggleFav) => (
                     <SongCard
                         key={`nallmusic-${song.id}`}

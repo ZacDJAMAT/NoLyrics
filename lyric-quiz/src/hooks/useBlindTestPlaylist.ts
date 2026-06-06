@@ -1,9 +1,8 @@
-import { useState, useEffect, useCallback } from 'react';
-import { SelectionItem } from '@/pages/fillyrics/FillyricsLobbyScreen'; // On réutilise ton type !
+import { useCallback, useEffect, useState } from 'react';
+import { SelectionItem } from '@/pages/fillyrics/FillyricsLobbyScreen';
 import { Song } from '@/types';
 import { getArtistTopTracks } from '@/utils/api';
 
-// Fonction de mélange aléatoire
 const shuffleArray = <T>(array: T[]): T[] => {
     const shuffled = [...array];
     for (let i = shuffled.length - 1; i > 0; i--) {
@@ -30,13 +29,11 @@ export const useBlindTestPlaylist = (initialSelection: SelectionItem[]) => {
                     throw new Error('Aucun artiste sélectionné.');
                 }
 
-                // 1. On récupère les IDs et on télécharge en parallèle (grâce à notre optimisation précédente !)
                 const artistIds = artists.map((a) => a.data.id);
                 const tracksArrays = await Promise.all(
-                    artistIds.map((id) => getArtistTopTracks(id, 50)) // On prend large (50 par artiste)
+                    artistIds.map((id) => getArtistTopTracks(id, 50))
                 );
 
-                // 2. 🛡️ FILTRE STRICT : On ne garde QUE les musiques avec un 'preview' valide
                 const validTracks = tracksArrays
                     .flat()
                     .filter((track) => track.preview && track.preview.trim() !== '');
@@ -46,7 +43,6 @@ export const useBlindTestPlaylist = (initialSelection: SelectionItem[]) => {
                 }
 
                 if (!ignore) {
-                    // 3. On mélange tout et on stocke
                     setPlaylist(shuffleArray(validTracks));
                 }
             } catch (err: any) {

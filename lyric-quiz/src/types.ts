@@ -10,12 +10,13 @@ export interface Album {
 }
 
 export interface Song {
-    id: number | string; // Modifié : On accepte les strings pour les IDs venant des favoris (Supabase)
+    id: number | string;
     title: string;
     artist: Artist;
     album: Album;
     duration: number;
     preview?: string;
+    cachedLyrics?: string;
 }
 
 export interface SearchResult {
@@ -38,20 +39,18 @@ export interface ParsedLyricsResult {
 
 export type GameStatus = 'idle' | 'ready' | 'playing' | 'won' | 'lost';
 
-// On s'assure que LRCLIBTrack gère bien le texte synchronisé
 export interface LRCLIBTrack {
     id: number;
     trackName: string;
     artistName: string;
     plainLyrics: string | null;
-    syncedLyrics?: string | null; // 👉 NOUVEAU
+    syncedLyrics?: string | null;
 }
 
-// 👉 NOUVELLES INTERFACES POUR LE MODE SURVIE
 export interface SyncedLine {
-    timeMs: number; // Le timestamp de la ligne en millisecondes
-    text: string; // Le texte original complet
-    words: Word[]; // Les mots découpés (avec isHidden, isFound, etc.)
+    timeMs: number;
+    text: string;
+    words: Word[];
 }
 
 export interface SyncedLyricsResult {
@@ -61,7 +60,6 @@ export interface SyncedLyricsResult {
 
 export type MatchStatus = 'waiting' | 'playing' | 'finished';
 
-// 👉 NOUVEAU : L'état individuel d'un joueur dans la partie
 export interface PlayerState {
     id: string;
     username: string;

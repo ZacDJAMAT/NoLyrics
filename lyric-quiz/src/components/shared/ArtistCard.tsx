@@ -26,9 +26,7 @@ export default function ArtistCard({
                     : 'hover:bg-secondary/15 hover:border-secondary/30 border-transparent'
             }`}
         >
-            {/* WRAPPER PRINCIPAL : Gère la taille et permet le positionnement absolu du coeur */}
             <div className="relative z-10 aspect-square w-full max-w-[160px]">
-                {/* CONTENEUR DE L'IMAGE RONDE : C'est lui seul qui coupe ce qui dépasse */}
                 <div className="bg-card border-border/50 h-full w-full overflow-hidden rounded-full border shadow-lg">
                     <img
                         src={artist.picture_xl}
@@ -37,7 +35,6 @@ export default function ArtistCard({
                     />
                 </div>
 
-                {/* LE BOUTON FAVORIS : Placé au même niveau que l'image, il ne se fait plus rogner */}
                 {onToggleFavorite && (
                     <button
                         onClick={(e) => {
@@ -55,7 +52,6 @@ export default function ArtistCard({
                 )}
             </div>
 
-            {/* CONTENEUR DU TEXTE */}
             <div className="relative z-10 w-full px-1">
                 <h3 className="font-titre text-foreground group-hover:text-secondary truncate text-xl drop-shadow-sm transition-colors">
                     {artist.name}

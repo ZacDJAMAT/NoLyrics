@@ -22,15 +22,12 @@ export default function ContractProgressBar({
                 </span>
             </div>
 
-            {/* Le Rail de fond */}
             <div className="relative h-1.5 w-full overflow-visible rounded-full bg-white/5">
-                {/* Le marqueur de Seuil (Petit losange lumineux) */}
                 <div
                     className="absolute top-1/2 z-20 h-2 w-2 -translate-y-1/2 rotate-45 bg-white shadow-[0_0_10px_white] transition-all"
                     style={{ left: `calc(${threshold}% - 4px)` }}
                 />
 
-                {/* Le "Plasma" de remplissage */}
                 <div
                     className={`absolute top-0 bottom-0 left-0 rounded-full transition-all duration-700 ease-out ${
                         isSuccess
@@ -39,7 +36,6 @@ export default function ContractProgressBar({
                     }`}
                     style={{ width: `${Math.min(100, percent)}%` }}
                 >
-                    {/* Tête de lecture (L'étincelle au bout) */}
                     <div className="absolute top-1/2 -right-1 h-3 w-3 -translate-y-1/2 rounded-full bg-white blur-[2px]" />
                 </div>
             </div>

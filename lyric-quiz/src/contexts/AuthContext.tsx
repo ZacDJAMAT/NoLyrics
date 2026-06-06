@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import { createContext, ReactNode, useContext, useEffect, useState } from 'react';
 import { User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 
@@ -25,13 +25,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             const pendingAnonId = localStorage.getItem('pending_anon_id');
 
             if (pendingAnonId && pendingAnonId !== sessionUser.id) {
-                // 👉 1. On supprime l'ID IMMÉDIATEMENT pour éviter les conflits entre la popup et la fenêtre principale
                 localStorage.removeItem('pending_anon_id');
 
                 const { error } = await supabase.rpc('merge_anon_data', { anon_id: pendingAnonId });
 
                 if (error) {
-                    // 👉 2. On ignore la fausse erreur liée à la fermeture de la fenêtre
                     if (
                         !error.message.includes('Failed to fetch') &&
                         !error.message.includes('fetch')
@@ -84,7 +82,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const {
             data: { subscription },
         } = supabase.auth.onAuthStateChange(async (event, session) => {
-            // 👉 3. Correction TS2367 : On utilise uniquement SIGNED_OUT
             if (event === 'SIGNED_OUT') {
                 setUser(null);
                 setIsGuest(false);

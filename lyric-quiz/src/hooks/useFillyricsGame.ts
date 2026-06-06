@@ -1,8 +1,8 @@
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchLyrics } from '@/utils/api';
 import { parseFillyrics } from '@/utils/fillyricsParser';
 import { normalizeWord } from '@/utils/lyricsParser';
-import { Song, Word, GameStatus } from '@/types';
+import { GameStatus, Song, Word } from '@/types';
 import { useAuth } from '@/contexts/AuthContext';
 import { saveFillyricsResult, trackUserEvent } from '@/lib/history';
 
@@ -19,9 +19,8 @@ export const useFillyricsGame = (
 
     const [currentInput, setCurrentInput] = useState<string>('');
     const [foundWordsCount, setFoundWordsCount] = useState<number>(0);
-    const [basePoints, setBasePoints] = useState<number>(0); // Nouveau score par longueur
+    const [basePoints, setBasePoints] = useState<number>(0);
 
-    // Le curseur qui cible le mot chronologique à deviner
     const [activeWordCoords, setActiveWordCoords] = useState<{ l: number; w: number } | null>(null);
 
     const [timeLeft, setTimeLeft] = useState<number>(0);
@@ -37,14 +36,12 @@ export const useFillyricsGame = (
     const [hasSaved, setHasSaved] = useState<boolean>(false);
     const [isTimerDisabled, setIsTimerDisabled] = useState<boolean>(false);
 
-    // 1. CALCUL DE LA DIFFICULTÉ PROGRESSIVE
     const targetWordCount = useMemo(
         () => Math.min(5 + Math.floor(roundIndex / 2), 15),
         [roundIndex]
     );
-    const thresholdPercent = useMemo(() => Math.min(20 + roundIndex * 10, 80), [roundIndex]); // Capé à 80% max
+    const thresholdPercent = useMemo(() => Math.min(20 + roundIndex * 10, 80), [roundIndex]);
 
-    // 2. FONCTION DE CIBLAGE DU MOT
     const findNextTarget = useCallback((data: Word[][], startL: number, startW: number) => {
         for (let l = startL; l < data.length; l++) {
             const wStart = l === startL ? startW + 1 : 0;
@@ -58,7 +55,6 @@ export const useFillyricsGame = (
         setActiveWordCoords(null);
     }, []);
 
-    // 3. INITIALISATION DU ROUND
     useEffect(() => {
         let ignore = false;
         const initGame = async () => {
@@ -66,7 +62,8 @@ export const useFillyricsGame = (
             setGameStatus('idle');
 
             try {
-                const rawLyrics = await fetchLyrics(song.artist.name, song.title);
+                const rawLyrics =
+                    song.cachedLyrics || (await fetchLyrics(song.artist.name, song.title));
                 if (ignore) return;
                 if (!rawLyrics) {
                     onError('Paroles introuvables.');
@@ -82,7 +79,6 @@ export const useFillyricsGame = (
                 setLyricsData(parsedLyrics);
                 setTotalWords(actualWords);
 
-                // On cherche le tout premier mot à deviner
                 findNextTarget(parsedLyrics, 0, -1);
 
                 setTimeLeft(currentContractTime);
@@ -110,12 +106,9 @@ export const useFillyricsGame = (
         };
     }, [song, onError, targetWordCount, findNextTarget]);
 
-    // 4. CHRONOMÈTRE
     useEffect(() => {
         let timer: ReturnType<typeof setInterval>;
 
-        // On ralentit le temps si c'est la toute première musique (roundIndex === 0)
-        // ET que l'utilisateur n'a pas encore de bouteille
         const isColdStartHelp = roundIndex === 0;
         const tickRate = isColdStartHelp ? 1250 : 1000;
 
@@ -134,14 +127,12 @@ export const useFillyricsGame = (
         return `${m}:${s}`;
     }, [timeLeft, isTimerDisabled]);
 
-    // 5. MOTEUR DE SCORE
     const scorePercentage = useMemo(() => {
         return totalWords > 0 ? Math.round((foundWordsCount / totalWords) * 100) : 0;
     }, [foundWordsCount, totalWords]);
 
     const isContractSecured = scorePercentage >= thresholdPercent;
 
-    // 👉 NOUVEAU : Dès que le contrat est sécurisé, on fige sa valeur pour le round suivant
     useEffect(() => {
         if (isContractSecured && securedTimeRef.current === null) {
             securedTimeRef.current = timeLeft;
@@ -155,19 +146,16 @@ export const useFillyricsGame = (
         return Math.max(0, timeLeft / totalTime);
     }, [timeLeft, totalTime, isTimerDisabled]);
 
-    // Le score est désormais basé sur les points accumulés * vitesse (plus besoin de valider le contrat pour avoir ses points)
     const scorePoints = useMemo(() => {
         return Math.round(basePoints * (1 + speedBonusMultiplier));
     }, [basePoints, speedBonusMultiplier]);
 
-    // 6. FIN DE TEMPS
     useEffect(() => {
         if (timeLeft === 0 && gameStatus === 'playing' && !isTimerDisabled) {
             setGameStatus(scorePercentage >= thresholdPercent ? 'won' : 'lost');
         }
     }, [timeLeft, gameStatus, scorePercentage, isTimerDisabled, thresholdPercent]);
 
-    // 7. VÉRIFICATION DU MOT (Saisie Linéaire)
     const handleInputChange = useCallback(
         (text: string) => {
             if (gameStatus !== 'playing' || !activeWordCoords || !lyricsData) return;
@@ -180,7 +168,6 @@ export const useFillyricsGame = (
 
             const targetWord = lyricsData[activeWordCoords.l][activeWordCoords.w];
 
-            // On ne valide QUE si c'est le mot ciblé actuellement !
             if (targetWord.normalized === normalizedInput) {
                 if (!hasCommittedRef.current) {
                     trackUserEvent(
@@ -200,7 +187,6 @@ export const useFillyricsGame = (
                 setCurrentInput('');
                 setLastFoundWord(targetWord.normalized);
 
-                // Mise à jour de la grille
                 const newLyricsData = [...lyricsData];
                 newLyricsData[activeWordCoords.l] = [...newLyricsData[activeWordCoords.l]];
                 newLyricsData[activeWordCoords.l][activeWordCoords.w] = {
@@ -209,7 +195,6 @@ export const useFillyricsGame = (
                 };
                 setLyricsData(newLyricsData);
 
-                // Vérification de victoire totale ou passage au mot suivant
                 if (newFoundCount === totalWords) {
                     setGameStatus('won');
                     setActiveWordCoords(null);
@@ -223,7 +208,6 @@ export const useFillyricsGame = (
         [gameStatus, activeWordCoords, lyricsData, foundWordsCount, totalWords, findNextTarget]
     );
 
-    // Sauvegarde en BDD
     useEffect(() => {
         if ((gameStatus === 'won' || gameStatus === 'lost') && !hasSaved) {
             saveFillyricsResult(
@@ -234,10 +218,10 @@ export const useFillyricsGame = (
                 targetWordCount,
                 gameStatus,
                 sessionId,
-                roundIndex, // 👈 On envoie l'index du round
-                speedBonusMultiplier // 👈 On envoie le bonus de vitesse
+                roundIndex,
+                speedBonusMultiplier
             );
-            // 👉 NOUVEAU : Télémétrie de fin de round
+
             trackUserEvent(
                 user,
                 song.id.toString(),
@@ -256,8 +240,8 @@ export const useFillyricsGame = (
         thresholdPercent,
         targetWordCount,
         sessionId,
-        roundIndex, // 👈 Ajouté aux dépendances
-        speedBonusMultiplier, // 👈 Ajouté aux dépendances
+        roundIndex,
+        speedBonusMultiplier,
     ]);
 
     const disableTimer = useCallback(() => {
@@ -278,13 +262,11 @@ export const useFillyricsGame = (
         }
     }, [gameStatus, isTimerDisabled, user, song.id]);
 
-    // 8. NAVIGATION AU CLAVIER (Touche TAB)
     const cycleNextWord = useCallback(() => {
         if (gameStatus !== 'playing' || !activeWordCoords || !lyricsData) return;
 
         let found = false;
 
-        // On cherche le prochain mot après notre position actuelle
         for (let l = activeWordCoords.l; l < lyricsData.length; l++) {
             const wStart = l === activeWordCoords.l ? activeWordCoords.w + 1 : 0;
             for (let w = wStart; w < lyricsData[l].length; w++) {
@@ -297,7 +279,6 @@ export const useFillyricsGame = (
             }
         }
 
-        // Si on n'a rien trouvé (on est au dernier mot), on recommence au début du texte !
         if (!found) {
             for (let l = 0; l <= activeWordCoords.l; l++) {
                 for (let w = 0; w < lyricsData[l].length; w++) {

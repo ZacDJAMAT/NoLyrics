@@ -7,7 +7,7 @@ import {
     AlertDialogFooter,
     AlertDialogHeader,
     AlertDialogTitle,
-} from '../ui/alert-dialog.tsx'; // ou "@/components/ui/alert-dialog" si l'alias fonctionne bien
+} from '../ui/alert-dialog.tsx';
 
 interface LogoutConfirmModalProps {
     onConfirm: () => void;
@@ -16,7 +16,6 @@ interface LogoutConfirmModalProps {
 
 export default function LogoutConfirmModal({ onConfirm, onCancel }: LogoutConfirmModalProps) {
     return (
-        // On force open={true} car c'est ton composant parent (ProfileScreen) qui décide quand l'afficher
         <AlertDialog open={true} onOpenChange={(isOpen) => !isOpen && onCancel()}>
             <AlertDialogContent className="glass-modal">
                 <AlertDialogHeader>

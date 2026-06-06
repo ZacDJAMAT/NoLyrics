@@ -1,11 +1,11 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Song } from '@/types.ts';
 import { useGame } from '../../hooks/useGame.ts';
-import { useLocation, useNavigate, Navigate, useParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext.tsx';
 import { saveGameResult } from '@/lib/history.ts';
 import { Alert, AlertDescription } from '../../components/ui/alert.tsx';
-import { Trophy, AlertTriangle, BarChart3 } from 'lucide-react';
+import { AlertTriangle, BarChart3, Trophy } from 'lucide-react';
 import HintConfirmModal from '../../components/modals/HintConfirmModal.tsx';
 import HundredPercentModal from '@/features/allmusic/modals/HundredPercentModal.tsx';
 import GiveUpConfirmModal from '../../components/modals/GiveUpConfirmModal.tsx';
@@ -19,11 +19,9 @@ import DisableTimerModal from '@/features/allmusic/modals/DisableTimerModal.tsx'
 import { Button } from '../../components/ui/button.tsx';
 import { getSongById } from '@/utils/api.ts';
 
-// Imports des composants de statistiques
 import StatsDashboard from '../../features/allmusic/StatsDashboard.tsx';
 import { useSongStats } from '../../hooks/useSongStats.ts';
 
-// 1. LE COMPOSANT DU JEU
 function GameContent({ song }: { song: Song }) {
     const navigate = useNavigate();
     const { modeId } = useParams();
@@ -40,7 +38,6 @@ function GameContent({ song }: { song: Song }) {
     const [hasPromptedHundred, setHasPromptedHundred] = useState<boolean>(false);
     const [hasSaved, setHasSaved] = useState<boolean>(false);
 
-    // L'état pour afficher ou cacher le dashboard des statistiques
     const [showStatsDashboard, setShowStatsDashboard] = useState<boolean>(false);
 
     const [lyricsAlignment, setLyricsAlignment] = useState<'left' | 'center' | 'right'>('center');
@@ -76,10 +73,8 @@ function GameContent({ song }: { song: Song }) {
         disableTimer,
     } = useGame(song, handleError);
 
-    // Appel du hook pour récupérer les stats globales de cette chanson depuis Supabase
     const { stats: globalStats } = useSongStats(song.id.toString());
 
-    // Modale de récompense des 100%
     useEffect(() => {
         if (
             scorePercentage >= 100 &&
@@ -92,7 +87,6 @@ function GameContent({ song }: { song: Song }) {
         }
     }, [scorePercentage, foundWordsCount, totalWords, hasPromptedHundred, gameStatus]);
 
-    // L'écouteur global de fin de partie
     useEffect(() => {
         if ((gameStatus === 'won' || gameStatus === 'lost') && !hasSaved) {
             const finalStatus = scorePercentage >= 100 ? 'won' : 'lost';
@@ -186,7 +180,6 @@ function GameContent({ song }: { song: Song }) {
         setHasPromptedHundred(false);
         setHasSaved(false);
 
-        // On cache les stats quand on recommence !
         setShowStatsDashboard(false);
 
         if (restartGame) {
@@ -307,7 +300,6 @@ function GameContent({ song }: { song: Song }) {
                     isTimerDisabled={isTimerDisabled}
                 />
 
-                {/* Le bouton pour basculer vers les statistiques (Uniquement en fin de partie) */}
                 {(gameStatus === 'won' || gameStatus === 'lost') && !showStatsDashboard && (
                     <div className="animate-in fade-in zoom-in mt-2 flex justify-center duration-500">
                         <Button
@@ -325,7 +317,6 @@ function GameContent({ song }: { song: Song }) {
                     aria-hidden="true"
                 />
 
-                {/* La transition fluide entre LyricsGrid et StatsDashboard */}
                 <div className="relative mt-2">
                     {showStatsDashboard ? (
                         <StatsDashboard
@@ -348,22 +339,18 @@ function GameContent({ song }: { song: Song }) {
     );
 }
 
-// 2. LE NOUVEAU WRAPPER (Qui gère le chargement direct depuis l'URL)
 export default function GameScreen() {
     const { modeId, songId } = useParams();
     const location = useLocation();
     const navigate = useNavigate();
 
-    // On regarde si on a déjà la musique dans le state (arrivée normale via recherche)
     const [song, setSong] = useState<Song | undefined>(location.state?.song);
-    // On met en chargement uniquement s'il n'y a pas encore de musique
+
     const [isLoading, setIsLoading] = useState<boolean>(!song);
 
     useEffect(() => {
-        // Si on a déjà la musique, pas besoin de la télécharger
         if (song || !songId) return;
 
-        // Sinon (arrivée via lien direct avec l'ID dans l'URL), on télécharge les infos
         const fetchSong = async () => {
             const fetchedSong = await getSongById(songId);
             if (fetchedSong) {
@@ -378,7 +365,6 @@ export default function GameScreen() {
         fetchSong();
     }, [songId, song, modeId, navigate]);
 
-    // Écran de chargement
     if (isLoading) {
         return (
             <div className="bg-background flex min-h-screen items-center justify-center">
@@ -392,11 +378,9 @@ export default function GameScreen() {
         );
     }
 
-    // Sécurité de secours
     if (!song) {
         return <Navigate to={`/mode/${modeId}/solo/search`} replace />;
     }
 
-    // Une fois la musique prête (soit par le state, soit téléchargée), on lance le vrai jeu !
     return <GameContent song={song} />;
 }

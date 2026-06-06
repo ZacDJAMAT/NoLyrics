@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react'; // 👈 Ajout de useEffect
-import { useNavigate, useSearchParams, useLocation } from 'react-router-dom'; // 👈 Ajout de useLocation
-import { ArrowLeft, Play, ChevronDown, ChevronUp, Zap, AlertCircle, X } from 'lucide-react'; // 👈 Ajout des icônes
+import { useEffect, useState } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { AlertCircle, ArrowLeft, ChevronDown, ChevronUp, Play, X, Zap } from 'lucide-react';
 import SharedSearch from '@/components/shared/SharedSearch';
 import ArtistCard from '@/components/shared/ArtistCard';
 import { Artist } from '@/types';
@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import UserMenuButton from '@/components/layout/UserMenuButton';
 import { featureFlags } from '@/lib/featureFlags';
 
-import { motion, AnimatePresence, Variants } from 'framer-motion';
+import { AnimatePresence, motion, Variants } from 'framer-motion';
 
 import { useFavorites } from '@/hooks/useFavorites';
 import {
@@ -78,26 +78,22 @@ export default function FillyricsLobbyScreen() {
     const favoriteArtistsCount = favorites.filter((f) => f.item_type === 'artist').length;
     const [isFavModalOpen, setIsFavModalOpen] = useState(false);
 
-    // L'intercepteur qui vérifie la règle des 5 favoris
     const handleLaunchPourToi = (path: string, stateObj?: any) => {
-        if (isLoadingFavs) return; // On empêche le clic si ça charge encore
+        if (isLoadingFavs) return;
 
         if (favoriteArtistsCount < 5) {
-            setIsFavModalOpen(true); // 🛑 Bloqué ! On ouvre la modale
+            setIsFavModalOpen(true);
         } else {
-            navigate(path, stateObj); // ✅ Autorisé ! On lance la partie
+            navigate(path, stateObj);
         }
     };
 
-    // --- GESTION DES ERREURS PROVENANT DU JEU ---
     useEffect(() => {
         if (location.state?.error) {
             setErrorMessage(location.state.error);
 
-            // 1. On efface l'erreur de l'historique de navigation pour qu'elle ne réapparaisse pas si on rafraîchit la page
             window.history.replaceState({}, document.title);
 
-            // 2. On cache le message automatiquement après 5 secondes
             const timer = setTimeout(() => setErrorMessage(null), 5000);
             return () => clearTimeout(timer);
         }
@@ -129,7 +125,6 @@ export default function FillyricsLobbyScreen() {
         }
     };
 
-    // 👉 NOUVEAU : La modale d'explication (Dark Pattern positif pour forcer l'engagement)
     const renderFavoritesModal = () => (
         <AlertDialog open={isFavModalOpen} onOpenChange={setIsFavModalOpen}>
             <AlertDialogContent className="border-secondary/50 bg-black/95 backdrop-blur-xl">
@@ -160,7 +155,7 @@ export default function FillyricsLobbyScreen() {
                     <AlertDialogCancel className="font-texte border-white/10 bg-white/5 text-white hover:bg-white/10">
                         Fermer
                     </AlertDialogCancel>
-                    {/* Optionnel : tu pourrais rediriger vers la page de recherche globale si tu en as une */}
+
                     <AlertDialogAction
                         onClick={() => setIsFavModalOpen(false)}
                         className="font-texte bg-secondary text-secondary-foreground hover:bg-secondary/80"
@@ -207,7 +202,7 @@ export default function FillyricsLobbyScreen() {
                         </p>
                         {renderFavoritesModal()}{' '}
                         <Button
-                            onClick={() => handleLaunchPourToi('/mode/fillyrics/quick-play')} // 👈 On utilise l'intercepteur
+                            onClick={() => handleLaunchPourToi('/mode/fillyrics/quick-play')}
                             className="font-texte bg-secondary text-secondary-foreground hover:bg-secondary/80 h-12 rounded-xl text-lg"
                         >
                             <Play className="h-5 w-5" fill="currentColor" />
@@ -252,9 +247,13 @@ export default function FillyricsLobbyScreen() {
                     </motion.div>
                 )}
             </AnimatePresence>
-            <header className="border-border relative mb-12 flex flex-col items-center border-b pb-8">
+            <header className="border-border relative mb-8 flex flex-col items-center border-b pb-8">
                 <div className="absolute top-0 left-0 z-20">
-                    <Button variant="back" onClick={() => navigate('/')} className="font-texte">
+                    <Button
+                        variant="back"
+                        onClick={() => navigate('/')}
+                        className="font-texte px-2 text-base md:px-3 md:text-lg"
+                    >
                         <ArrowLeft className="h-5 w-5 md:mr-1" />
                         <span className="hidden sm:inline">Retour au Hub</span>
                     </Button>
@@ -263,12 +262,9 @@ export default function FillyricsLobbyScreen() {
                     <UserMenuButton />
                 </div>
 
-                <h1 className="font-titre titre-neon-secondary mt-12 mb-2 text-center text-5xl tracking-widest drop-shadow-[0_0_20px_rgba(64,201,255,0.4)] md:text-6xl">
-                    FILLYRICS
+                <h1 className="font-titre titre-neon-primary mt-12 mb-2 text-center text-5xl tracking-widest drop-shadow-[0_0_20px_rgba(232,28,255,0.4)] sm:text-6xl md:mb-4 md:text-8xl">
+                    FILLyrics
                 </h1>
-                <p className="text-muted-foreground font-texte max-w-lg text-center text-lg md:text-xl">
-                    Sélectionne tes artistes préférés pour lancer ta session de survie !
-                </p>
             </header>
 
             <main>
@@ -303,19 +299,15 @@ export default function FillyricsLobbyScreen() {
                         layout
                         className={`flex items-center justify-between gap-2 transition-colors duration-300 ${isExpanded ? 'mb-4 border-b border-white/10 pb-3' : ''}`}
                     >
-                        {/* Le bouton de lancement dynamique (prend la place restante) */}
                         <motion.div layout className="min-w-0 flex-grow py-1 pl-1">
                             {renderFavoritesModal()}{' '}
-                            {/* 👈 On injecte la modale ici pour le mode Classique */}
                             <Button
                                 onClick={() => {
                                     if (selection.length === 0) {
-                                        // Mode Pour Toi -> On passe par l'intercepteur !
                                         handleLaunchPourToi('/mode/fillyrics/play', {
                                             state: { selection },
                                         });
                                     } else {
-                                        // Mode Manuel -> Lancement classique autorisé
                                         navigate('/mode/fillyrics/play', { state: { selection } });
                                     }
                                 }}
@@ -326,7 +318,6 @@ export default function FillyricsLobbyScreen() {
                                     fill="currentColor"
                                 />
 
-                                {/* 👉 NOUVEAU : Animation de roulette pour le texte */}
                                 <AnimatePresence mode="popLayout" initial={false}>
                                     <motion.span
                                         key={selection.length === 0 ? 'pourtoi' : 'artistes'}
@@ -342,7 +333,6 @@ export default function FillyricsLobbyScreen() {
                             </Button>
                         </motion.div>
 
-                        {/* Le bloc droit (Compteur + Flèche) protégé contre l'écrasement */}
                         <motion.div
                             layout
                             className="flex flex-shrink-0 items-center gap-2 sm:gap-3"
@@ -361,7 +351,6 @@ export default function FillyricsLobbyScreen() {
                                 )}
                             </AnimatePresence>
 
-                            {/* La flèche TOUJOURS PRÉSENTE */}
                             <motion.button
                                 layout
                                 onClick={() => setIsExpanded(!isExpanded)}
@@ -416,7 +405,7 @@ export default function FillyricsLobbyScreen() {
                                                         onClick={() =>
                                                             toggleSelection(item.data as Artist)
                                                         }
-                                                        className="group relative aspect-square w-full origin-center cursor-pointer" // 👈 Curseur pointeur ajouté
+                                                        className="group relative aspect-square w-full origin-center cursor-pointer"
                                                         title={`Retirer ${item.name}`}
                                                     >
                                                         <img
@@ -428,7 +417,6 @@ export default function FillyricsLobbyScreen() {
                                                                     : 'border-secondary shadow-[0_0_10px_rgba(64,201,255,0.2)]'
                                                             } hover:border-destructive h-full w-full rounded-full border object-cover transition-all duration-300 group-hover:scale-95 group-hover:opacity-70`}
                                                         />
-                                                        {/* La croix rouge a été complètement supprimée ! */}
                                                     </motion.div>
                                                 ))}
                                             </AnimatePresence>

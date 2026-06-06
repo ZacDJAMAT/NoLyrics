@@ -1,9 +1,6 @@
 import { supabase } from './supabase';
-import { MultiplayerMatch, Song, PlayerState } from '../types';
+import { MultiplayerMatch, PlayerState, Song } from '../types';
 
-/**
- * 1. Créer un salon Multi (Hôte)
- */
 export const createMatch = async (
     hostId: string,
     hostUsername: string,
@@ -12,7 +9,6 @@ export const createMatch = async (
 ): Promise<string | null> => {
     const matchId = `match_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
 
-    // On initialise le dictionnaire des joueurs avec l'Hôte
     const initialPlayers: Record<string, PlayerState> = {
         [hostId]: {
             id: hostId,
@@ -44,16 +40,12 @@ export const createMatch = async (
     }
 };
 
-/**
- * 2. Rejoindre un salon (Invité/Spectateur)
- */
 export const joinMatch = async (
     matchId: string,
     userId: string,
     username: string
 ): Promise<boolean> => {
     try {
-        // A. On récupère le match actuel pour avoir la liste des joueurs
         const { data: match } = await supabase
             .from('multiplayer_matches')
             .select('players')
@@ -64,10 +56,8 @@ export const joinMatch = async (
 
         const players = match.players as Record<string, PlayerState>;
 
-        // B. Si le joueur est déjà dedans, on ne fait rien
         if (players[userId]) return true;
 
-        // C. On ajoute le nouveau joueur au dictionnaire
         players[userId] = {
             id: userId,
             username: username,
@@ -77,7 +67,6 @@ export const joinMatch = async (
             last_answered_round: -1,
         };
 
-        // D. On met à jour la base
         const { error } = await supabase
             .from('multiplayer_matches')
             .update({ players })
@@ -91,9 +80,6 @@ export const joinMatch = async (
     }
 };
 
-/**
- * 3. Mettre à jour le score dans le JSON
- */
 export const updateMatchScore = async (
     matchId: string,
     userId: string,
@@ -117,9 +103,6 @@ export const updateMatchScore = async (
     }
 };
 
-/**
- * 4. Déclarer l'abandon d'un joueur
- */
 export const abandonMatch = async (matchId: string, userId: string): Promise<void> => {
     try {
         const { data: match } = await supabase
@@ -139,9 +122,6 @@ export const abandonMatch = async (matchId: string, userId: string): Promise<voi
     }
 };
 
-/**
- * 5. Marquer un joueur comme terminé et vérifier si tout le monde a fini
- */
 export const setPlayerFinished = async (matchId: string, userId: string): Promise<void> => {
     try {
         const { data: match } = await supabase
@@ -156,9 +136,8 @@ export const setPlayerFinished = async (matchId: string, userId: string): Promis
             players[userId].has_finished = true;
         }
 
-        // Vérification de la fin de partie
         const allPlayersList = Object.values(players);
-        // On ne compte que les joueurs qui n'ont pas abandonné
+
         const activePlayers = allPlayersList.filter((p) => !p.has_abandoned);
         const allFinished = activePlayers.every((p) => p.has_finished);
 
@@ -173,12 +152,8 @@ export const setPlayerFinished = async (matchId: string, userId: string): Promis
     }
 };
 
-/**
- * 6. Lancer la partie (Hôte uniquement)
- */
 export const startMatch = async (matchId: string): Promise<void> => {
     try {
-        // On calcule l'heure exacte de fin (Maintenant + 25 secondes)
         const endsAt = new Date();
         endsAt.setSeconds(endsAt.getSeconds() + 25);
 
@@ -187,7 +162,7 @@ export const startMatch = async (matchId: string): Promise<void> => {
             .update({
                 status: 'playing',
                 started_at: new Date().toISOString(),
-                // 👉 On initialise l'horloge maître
+
                 sync_round_index: 0,
                 sync_round_status: 'playing',
                 sync_round_ends_at: endsAt.toISOString(),
@@ -198,9 +173,6 @@ export const startMatch = async (matchId: string): Promise<void> => {
     }
 };
 
-/**
- * 7. Enregistrer l'ID de la revanche
- */
 export const setRematchId = async (matchId: string, newMatchId: string): Promise<void> => {
     try {
         await supabase
@@ -212,9 +184,6 @@ export const setRematchId = async (matchId: string, newMatchId: string): Promise
     }
 };
 
-/**
- * ⚡ 8. LA MAGIE DU TEMPS RÉEL
- */
 export const subscribeToMatch = (matchId: string, onUpdate: (match: MultiplayerMatch) => void) => {
     const channel = supabase
         .channel(`match_${matchId}`)
@@ -235,26 +204,18 @@ export const subscribeToMatch = (matchId: string, onUpdate: (match: MultiplayerM
     };
 };
 
-/**
- * 9. Forcer la fin d'une partie (Timeout)
- * Appelé si la partie dure depuis trop longtemps pour éviter de bloquer les autres joueurs.
- */
 export const forceFinishMatch = async (matchId: string): Promise<void> => {
     try {
         await supabase
             .from('multiplayer_matches')
             .update({ status: 'finished' })
             .eq('id', matchId)
-            .eq('status', 'playing'); // Sécurité : on ne met à jour que si c'était en cours
+            .eq('status', 'playing');
     } catch (err) {
         console.error('Erreur forceFinishMatch:', err);
     }
 };
 
-/**
- * 10. Mettre à jour l'horloge maître (Hôte uniquement)
- * Permet de faire passer tout le monde à la transition, ou à la musique suivante.
- */
 export const updateMatchSync = async (
     matchId: string,
     newIndex: number,
@@ -278,10 +239,6 @@ export const updateMatchSync = async (
     }
 };
 
-/**
- * 11. Enregistrer la réponse d'un joueur (Vrai ou Faux)
- * Met à jour le score et indique au serveur que ce joueur a validé son round.
- */
 export const recordPlayerGuess = async (
     matchId: string,
     userId: string,
@@ -299,7 +256,7 @@ export const recordPlayerGuess = async (
         const players = match.players as Record<string, PlayerState>;
         if (players[userId]) {
             players[userId].score = newScore;
-            players[userId].last_answered_round = roundIndex; // 👈 Le joueur lève la main !
+            players[userId].last_answered_round = roundIndex;
             await supabase.from('multiplayer_matches').update({ players }).eq('id', matchId);
         }
     } catch (err) {

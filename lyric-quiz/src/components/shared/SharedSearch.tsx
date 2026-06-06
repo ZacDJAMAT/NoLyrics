@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
-import { searchSongs, searchArtists } from '../../utils/api';
-import { Song, Artist } from '../../types';
+import React, { useEffect, useState } from 'react';
+import { searchArtists, searchSongs } from '../../utils/api';
+import { Artist, Song } from '../../types';
 import { useFavorites } from '../../hooks/useFavorites';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTrendingSongs } from '../../hooks/useTrendingSongs';
@@ -8,17 +8,16 @@ import { useTrendingArtists } from '../../hooks/useTrendingArtists';
 import Pagination from '../shared/Pagination';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
-import { MicVocal, Music, Heart, Search } from 'lucide-react';
+import { Heart, MicVocal, Music, Search } from 'lucide-react';
 
 interface SharedSearchProps {
     allowedTabs?: ('songs' | 'artists')[];
     defaultTab?: 'songs' | 'artists';
     onDisplayedItemsChange?: (items: (Song | Artist)[]) => void;
     maxResults?: number;
-    disableTrending?: boolean; // 👈 NOUVEAU
+    disableTrending?: boolean;
     disablePagination?: boolean;
 
-    // INVERSION DE CONTRÔLE : C'est le parent qui dessine la carte !
     renderSongCard?: (
         song: Song,
         isFavorite: boolean,
@@ -58,18 +57,15 @@ export default function SharedSearch({
     const [songResults, setSongResults] = useState<Song[]>([]);
     const [artistResults, setArtistResults] = useState<Artist[]>([]);
 
-    // Pagination pour les tendances
     const [currentTrendingPage, setCurrentTrendingPage] = useState(1);
     const itemsPerTrendingPage = 12;
 
-    // 👉 NOUVEAU : Pagination pour la recherche active
     const [currentSearchPage, setCurrentSearchPage] = useState(1);
     const [totalSearchItems, setTotalSearchItems] = useState(0);
     const itemsPerSearchPage = 12;
 
     const showTrending = !disableTrending && activeQuery.trim() === '' && !showFavoritesOnly;
 
-    // 👉 NOUVEAU : Fonction dédiée pour fetcher une page précise de la recherche
     const fetchSearchResults = async (page: number, searchQuery: string) => {
         if (!searchQuery.trim()) return;
         setIsLoadingSearch(true);
@@ -96,7 +92,7 @@ export default function SharedSearch({
         if (e) e.preventDefault();
         setActiveQuery(query);
         setCurrentTrendingPage(1);
-        setCurrentSearchPage(1); // Reset de la page de recherche à 1
+        setCurrentSearchPage(1);
 
         if (!query.trim() && !showFavoritesOnly) {
             setSongResults([]);
@@ -141,19 +137,16 @@ export default function SharedSearch({
                     );
                 setArtistResults(favArtists);
             }
-            setTotalSearchItems(0); // Pas de pagination API pour les favoris locaux
+            setTotalSearchItems(0);
         } else {
-            // 👉 Appel à notre nouvelle fonction pour la page 1
             await fetchSearchResults(1, query);
         }
     };
 
     useEffect(() => {
         handleSearch();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [activeTab, showFavoritesOnly]);
 
-    // Outils pour les favoris
     const handleToggleSongFavorite = (_e: React.MouseEvent, song: Song) => {
         toggleFavorite('song', song.id.toString(), song.title, song.album.cover_xl);
     };
@@ -162,7 +155,6 @@ export default function SharedSearch({
         toggleFavorite('artist', artist.id.toString(), artist.name, artist.picture_xl);
     };
 
-    // Calculs d'affichage
     const currentList =
         activeTab === 'songs'
             ? showTrending
@@ -179,11 +171,10 @@ export default function SharedSearch({
           )
         : currentList;
 
-    // 👉 NOUVEAU : On coupe la liste si une limite est demandée
     const displayList = maxResults ? paginatedList.slice(0, maxResults) : paginatedList;
 
     const totalTrendingPages = Math.ceil(currentList.length / itemsPerTrendingPage);
-    // 👉 NOUVEAU : Calcul du nombre total de pages pour la recherche API
+
     const totalSearchPages = Math.ceil(totalSearchItems / itemsPerSearchPage);
 
     useEffect(() => {
@@ -196,7 +187,6 @@ export default function SharedSearch({
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
             {headerChildren && <div className="animate-in fade-in w-full">{headerChildren}</div>}
 
-            {/* BARRE DE RECHERCHE ET FILTRES (Optimisé Mobile) */}
             <div className="mx-auto w-full max-w-3xl">
                 <form
                     onSubmit={handleSearch}
@@ -303,7 +293,6 @@ export default function SharedSearch({
             ) : (
                 <>
                     {activeTab === 'artists' && renderArtistCard && (
-                        // On retire la grille si on a qu'un seul résultat pour le centrer
                         <div
                             className={`animate-in fade-in ${maxResults === 1 ? 'flex justify-center' : 'grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6'}`}
                         >
@@ -333,16 +322,12 @@ export default function SharedSearch({
                 </>
             )}
 
-            {/* 👉 NOUVEAU : Pagination globale (Gère à la fois le mode Tendances et le mode Recherche API) */}
-
-            {/* 👉 Message par défaut si les tendances sont désactivées et qu'on n'a pas cherché */}
             {disableTrending && activeQuery.trim() === '' && !showFavoritesOnly && (
                 <div className="font-texte py-10 text-center text-lg text-white/30">
                     Tape le nom de la musique pour faire une proposition...
                 </div>
             )}
 
-            {/* Pagination Tendances */}
             {!disablePagination && showTrending && totalTrendingPages > 1 && (
                 <div className="mt-8">
                     <Pagination
@@ -354,7 +339,6 @@ export default function SharedSearch({
                 </div>
             )}
 
-            {/* Pagination Recherche */}
             {!disablePagination && !showTrending && !showFavoritesOnly && totalSearchPages > 1 && (
                 <div className="mt-8">
                     <Pagination
@@ -366,7 +350,6 @@ export default function SharedSearch({
                 </div>
             )}
 
-            {/* Message Aucun résultat */}
             {!showTrending &&
                 paginatedList.length === 0 &&
                 !isLoadingSearch &&

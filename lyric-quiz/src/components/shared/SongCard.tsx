@@ -7,7 +7,7 @@ interface SongCardProps {
     bestScore?: number;
     isFavorite?: boolean;
     onToggleFavorite?: (e: React.MouseEvent, song: Song) => void;
-    isSelected?: boolean; // NOUVEAU
+    isSelected?: boolean;
 }
 
 export default function SongCard({
@@ -27,7 +27,6 @@ export default function SongCard({
                     : 'hover:bg-secondary/15 hover:border-secondary/30 border-transparent'
             }`}
         >
-            {/* CONTENEUR DE L'IMAGE */}
             <div className="bg-card border-border/50 relative z-10 aspect-square overflow-hidden rounded-xl border shadow-lg">
                 <img
                     src={song.album.cover_xl}
@@ -35,10 +34,8 @@ export default function SongCard({
                     className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                 />
 
-                {/* NOUVEAU : LE BOUTON FAVORIS */}
                 {onToggleFavorite && (
                     <button
-                        // e.stopPropagation() empêche le clic sur le cœur de déclencher le clic sur la carte (qui lance le jeu)
                         onClick={(e) => {
                             e.stopPropagation();
                             onToggleFavorite(e, song);
@@ -56,7 +53,6 @@ export default function SongCard({
                     </button>
                 )}
 
-                {/* LE BADGE DE SCORE */}
                 {bestScore !== undefined && (
                     <div
                         className={`font-texte absolute right-2 bottom-2 z-20 rounded-lg px-2 py-1 text-xs font-bold tracking-wider backdrop-blur-md transition-all ${
@@ -70,7 +66,6 @@ export default function SongCard({
                 )}
             </div>
 
-            {/* CONTENEUR DU TEXTE */}
             <div className="relative z-10 px-1">
                 <h3 className="font-titre text-foreground group-hover:text-secondary truncate text-xl drop-shadow-sm transition-colors">
                     {song.title}

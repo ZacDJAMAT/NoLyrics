@@ -17,7 +17,6 @@ interface GiveUpConfirmModalProps {
 export default function GiveUpConfirmModal({ onConfirm, onCancel }: GiveUpConfirmModalProps) {
     return (
         <AlertDialog open={true} onOpenChange={(isOpen) => !isOpen && onCancel()}>
-            {/* NOUVEAU : w-[95vw] max-w-md et p-6 pour prendre tout l'écran sur mobile mais rester propre sur PC */}
             <AlertDialogContent className="glass-modal w-[95vw] max-w-md rounded-[2rem] p-6 sm:p-8">
                 <AlertDialogHeader>
                     <AlertDialogTitle className="titre-neon-primary text-center text-2xl sm:text-3xl">
@@ -30,7 +29,6 @@ export default function GiveUpConfirmModal({ onConfirm, onCancel }: GiveUpConfir
                 </AlertDialogHeader>
 
                 <AlertDialogFooter className="mt-6 flex flex-col gap-3 sm:mt-8">
-                    {/* Boutons plus hauts (h-12 ou h-14) pour être facilement cliquables */}
                     <AlertDialogAction
                         onClick={onConfirm}
                         variant={'destructive'}
