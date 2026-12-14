@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useFillyricsPlaylist } from '@/hooks/useFillyricsPlaylist';
 import { Button } from '@/components/ui/button';
-import { LogOut } from 'lucide-react';
+import { Loader2, LogOut } from 'lucide-react';
 
 import FillyricsBriefing from '@/features/fillyrics/FillyricsBriefing';
 import FillyricsPreview from '@/features/fillyrics/FillyricsPreview';
@@ -60,7 +60,17 @@ export default function FillyricsGameScreen() {
     }, [isMixing, playlist.length, phase]);
 
     useEffect(() => {
-        if (phase === 'preview' && !showExtractionModal) {
+        if ((phase === 'preview' || phase === 'playing') && !currentSong && !isMixing) {
+            if (isCatalogExhausted && !isFetchingMore) {
+                navigate('/mode/fillyrics/exhausted');
+            } else if (!isCatalogExhausted && !isFetchingMore) {
+                loadMore();
+            }
+        }
+    }, [phase, currentSong, isMixing, isCatalogExhausted, isFetchingMore, loadMore, navigate]);
+
+    useEffect(() => {
+        if (phase === 'preview' && currentSong && !showExtractionModal) {
             if (choiceCountdown > 0) {
                 const timer = setTimeout(() => setChoiceCountdown((prev) => prev - 1), 1000);
                 return () => clearTimeout(timer);
@@ -68,7 +78,7 @@ export default function FillyricsGameScreen() {
                 handlePlay();
             }
         }
-    }, [choiceCountdown, phase, showExtractionModal]);
+    }, [choiceCountdown, phase, showExtractionModal, currentSong]);
 
     useEffect(() => {
         const handleWheel = (e: WheelEvent) => {
@@ -93,6 +103,12 @@ export default function FillyricsGameScreen() {
         if (audioRef.current) audioRef.current.pause();
         setPhase('playing');
     }, []);
+
+    const handleSkipRound = useCallback(() => {
+        nextRound();
+        setChoiceCountdown(30);
+        setPhase('preview');
+    }, [nextRound]);
 
     const triggerNext = useCallback(() => {
         if (phase !== 'preview' || showExtractionModal) return;
@@ -140,13 +156,9 @@ export default function FillyricsGameScreen() {
             ]);
 
             const advanceOrExhaust = () => {
-                if (currentRoundIndex >= playlist.length - 1 && isCatalogExhausted) {
-                    navigate('/mode/fillyrics/exhausted');
-                } else {
-                    nextRound();
-                    setChoiceCountdown(30);
-                    setPhase('preview');
-                }
+                nextRound();
+                setChoiceCountdown(30);
+                setPhase('preview');
             };
 
             setContracts((prev) => {
@@ -180,12 +192,10 @@ export default function FillyricsGameScreen() {
         [
             nextRound,
             currentRoundIndex,
-            playlist.length,
-            isCatalogExhausted,
+            playlist,
             contracts.length,
             defibrillatorAlgorithm,
             pivotAlgorithm,
-            navigate,
         ]
     );
 
@@ -215,6 +225,15 @@ export default function FillyricsGameScreen() {
 
             {phase === 'mixing' && <FillyricsBriefing />}
 
+            {(phase === 'preview' || phase === 'playing') && !currentSong && (
+                <div className="bg-background fixed inset-0 z-40 flex flex-col items-center justify-center gap-4">
+                    <Loader2 className="text-secondary h-8 w-8 animate-spin" />
+                    <span className="font-texte text-sm text-white/60">
+                        Chargement de la prochaine piste...
+                    </span>
+                </div>
+            )}
+
             {phase === 'preview' && currentSong && (
                 <FillyricsPreview
                     currentSong={currentSong}
@@ -238,6 +257,7 @@ export default function FillyricsGameScreen() {
                     roundIndex={playedRoundsCount}
                     currentContractTime={contracts[0]}
                     onRoundEnd={handleRoundEnd}
+                    onSkip={handleSkipRound}
                 />
             )}
 

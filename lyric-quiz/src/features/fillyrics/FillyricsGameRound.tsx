@@ -16,6 +16,7 @@ interface FillyricsGameRoundProps {
     roundIndex: number;
     currentContractTime: number;
 
+    onSkip: () => void;
     onRoundEnd: (
         won: boolean,
         points: number,
@@ -29,13 +30,18 @@ export default function FillyricsGameRound({
     nextSong,
     roundIndex,
     onRoundEnd,
+    onSkip,
     currentContractTime,
 }: FillyricsGameRoundProps) {
     const [nextRoundTimer, setNextRoundTimer] = useState(5);
     const hasEnded = useRef(false);
 
+    const onSkipRef = useRef(onSkip);
+    onSkipRef.current = onSkip;
+
     const handleError = useCallback((message: string) => {
         console.error(message);
+        onSkipRef.current();
     }, []);
 
     const {

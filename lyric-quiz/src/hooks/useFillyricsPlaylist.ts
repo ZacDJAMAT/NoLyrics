@@ -123,7 +123,7 @@ export const useFillyricsPlaylist = (initialSelection: SelectionItem[], reloadKe
             } catch (err) {}
         }
 
-        if (candidatePool.current.length === 0) {
+        if (candidatePool.current.length === 0 && explorationPool.current.length === 0) {
             setIsCatalogExhausted(true);
         }
 
@@ -277,16 +277,16 @@ export const useFillyricsPlaylist = (initialSelection: SelectionItem[], reloadKe
     const pivotAlgorithm = useCallback(async (currentIndex: number) => {
         console.log('🚨 [PIVOT 180°] Hard Skips détectés ! On purge le buffer !');
 
-        candidatePool.current = [];
-
+        setIsFetchingMore(true);
         setPlaylist((prev) => prev.slice(0, currentIndex + 1));
 
         const SECURE_ARTISTS = ['215920', '4201083', '11800'];
         const secureArrays = await Promise.all(
             SECURE_ARTISTS.map((id) => getArtistTopTracks(id, 5))
         );
-        candidatePool.current = shuffleArray(secureArrays.flat());
+        candidatePool.current = [...shuffleArray(secureArrays.flat()), ...candidatePool.current];
 
+        setIsCatalogExhausted(false);
         setIsFetchingMore(false);
     }, []);
 
@@ -296,7 +296,7 @@ export const useFillyricsPlaylist = (initialSelection: SelectionItem[], reloadKe
                 "⚡ [DÉFIBRILLATEUR] Joueur en détresse ! Injection d'une victoire garantie !"
             );
 
-            candidatePool.current = [];
+            setIsFetchingMore(true);
             setPlaylist((prev) => prev.slice(0, currentIndex + 1));
 
             let newTracks: Song[] = [];
@@ -313,7 +313,8 @@ export const useFillyricsPlaylist = (initialSelection: SelectionItem[], reloadKe
                 newTracks = fallbackTracks;
             }
 
-            candidatePool.current = newTracks;
+            candidatePool.current = [...newTracks, ...candidatePool.current];
+            setIsCatalogExhausted(false);
             setIsFetchingMore(false);
         },
         [user]
