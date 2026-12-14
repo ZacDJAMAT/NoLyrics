@@ -238,12 +238,12 @@ export const updateMatchSync = async (
     newIndex: number,
     newStatus: 'playing' | 'transition',
     durationSeconds: number
-): Promise<void> => {
+): Promise<boolean> => {
     try {
         const endsAt = new Date();
         endsAt.setSeconds(endsAt.getSeconds() + durationSeconds);
 
-        await supabase
+        const { error } = await supabase
             .from('multiplayer_matches')
             .update({
                 sync_round_index: newIndex,
@@ -251,9 +251,37 @@ export const updateMatchSync = async (
                 sync_round_ends_at: endsAt.toISOString(),
             })
             .eq('id', matchId);
+        if (error) throw error;
+        return true;
     } catch (err) {
         console.error('Erreur updateMatchSync:', err);
+        return false;
     }
+};
+
+export const finishMatch = async (matchId: string): Promise<boolean> => {
+    try {
+        const { error } = await supabase
+            .from('multiplayer_matches')
+            .update({ status: 'finished' })
+            .eq('id', matchId);
+        if (error) throw error;
+        return true;
+    } catch (err) {
+        console.error('Erreur finishMatch:', err);
+        return false;
+    }
+};
+
+export const getRoundDriverId = (match: MultiplayerMatch | null): string | null => {
+    if (!match) return null;
+    const host = match.players[match.host_id];
+    if (host && !host.has_abandoned) return host.id ?? match.host_id;
+    const ids = Object.values(match.players)
+        .filter((p) => !p.has_abandoned)
+        .map((p) => p.id)
+        .sort();
+    return ids[0] ?? null;
 };
 
 export const recordPlayerGuess = async (

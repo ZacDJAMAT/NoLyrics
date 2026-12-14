@@ -4,7 +4,9 @@ import { supabase } from '@/lib/supabase';
 import {
     abandonMatch,
     createMatch,
+    finishMatch,
     forceFinishMatch,
+    getRoundDriverId,
     joinMatch,
     recordPlayerGuess,
     setPlayerFinished,
@@ -70,6 +72,7 @@ export function useMultiplayerGame(matchId: string | undefined, user: any) {
     }, []);
 
     const isHost = user?.id === match?.host_id;
+    const isDriver = !!user && getRoundDriverId(match) === user.id;
     const isPlayer = user && match ? !!match.players[user.id] : false;
     const isSpectator = !isPlayer;
     const effectiveLives = isSpectator ? 0 : lives;
@@ -133,7 +136,7 @@ export function useMultiplayerGame(matchId: string | undefined, user: any) {
     const hasTriggeredNextRound = useRef(-1);
 
     useEffect(() => {
-        if (!isHost || !match || match.status !== 'playing' || !match.sync_round_ends_at) return;
+        if (!isDriver || !match || match.status !== 'playing' || !match.sync_round_ends_at) return;
 
         const now = new Date().getTime();
         const endsAt = new Date(match.sync_round_ends_at).getTime();
@@ -156,23 +159,26 @@ export function useMultiplayerGame(matchId: string | undefined, user: any) {
                 hasTriggeredTransition.current !== currentRoundIndex
             ) {
                 hasTriggeredTransition.current = currentRoundIndex;
-                updateMatchSync(match.id, currentRoundIndex, 'transition', 5);
+                updateMatchSync(match.id, currentRoundIndex, 'transition', 5).then((ok) => {
+                    if (!ok) hasTriggeredTransition.current = -1;
+                });
             } else if (
                 match.sync_round_status === 'transition' &&
                 hasTriggeredNextRound.current !== currentRoundIndex
             ) {
                 hasTriggeredNextRound.current = currentRoundIndex;
                 if (currentRoundIndex >= match.playlist.length - 1) {
-                    supabase
-                        .from('multiplayer_matches')
-                        .update({ status: 'finished' })
-                        .eq('id', match.id);
+                    finishMatch(match.id).then((ok) => {
+                        if (!ok) hasTriggeredNextRound.current = -1;
+                    });
                 } else {
-                    updateMatchSync(match.id, currentRoundIndex + 1, 'playing', 25);
+                    updateMatchSync(match.id, currentRoundIndex + 1, 'playing', 25).then((ok) => {
+                        if (!ok) hasTriggeredNextRound.current = -1;
+                    });
                 }
             }
         }
-    }, [timeLeft, isHost, match, currentRoundIndex]);
+    }, [timeLeft, isDriver, match, currentRoundIndex]);
 
     const prevRoundIndex = useRef(-1);
     useEffect(() => {
