@@ -1,19 +1,22 @@
+import { useRef } from 'react';
 import { useParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Crown, Loader2, Timer } from 'lucide-react';
+import { Loader2, LogOut, Timer } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useFillyricsMultiplayerGame } from '@/hooks/useFillyricsMultiplayerGame';
 import MultiplayerEndScreen from '@/components/multiplayer/MultiplayerEndScreen';
-import LyricsGrid from '@/features/allmusic/LyricsGrid';
-import FillyricsInlineComposer from '@/features/fillyrics/FillyricsInlineComposer';
+import FillyricsPreview from '@/features/fillyrics/FillyricsPreview';
+import FillyricsGameRound from '@/features/fillyrics/FillyricsGameRound';
 
 export default function FillyricsMultiplayerGameScreen() {
     const { matchId } = useParams<{ matchId: string }>();
     const { user } = useAuth();
+    const audioRef = useRef<HTMLAudioElement>(null);
 
     const { state, derived, actions } = useFillyricsMultiplayerGame(matchId, user);
+    const { match } = state;
 
-    if (!state.match) {
+    if (!match) {
         return (
             <div className="bg-background flex min-h-screen items-center justify-center p-6">
                 <Loader2 className="text-secondary mb-6 h-12 w-12 animate-spin" />
@@ -21,12 +24,10 @@ export default function FillyricsMultiplayerGameScreen() {
         );
     }
 
-    const isWaitingForOthers =
-        derived.isPlayer && state.showEndScreen && state.match.status !== 'finished';
-    if (state.match.status === 'finished' || derived.isSpectator || isWaitingForOthers) {
+    if (match.status === 'finished' || derived.isSpectator || derived.isEliminated) {
         return (
             <MultiplayerEndScreen
-                match={state.match}
+                match={match}
                 user={user}
                 sortedPlayers={derived.sortedPlayers}
                 isSpectator={derived.isSpectator}
@@ -39,100 +40,90 @@ export default function FillyricsMultiplayerGameScreen() {
         );
     }
 
-    const isTransition = state.match.sync_round_status === 'transition';
+    const song = derived.currentSong;
+    if (!song) {
+        return (
+            <div className="bg-background flex min-h-screen items-center justify-center p-6">
+                <Loader2 className="text-secondary mb-6 h-12 w-12 animate-spin" />
+            </div>
+        );
+    }
 
-    return (
-        <div className="bg-background text-foreground relative flex min-h-screen flex-col items-center p-6 pt-24">
-            <FillyricsInlineComposer
-                currentInput={state.currentInput}
-                onInputChange={actions.handleInputChange}
-                gameStatus={state.gameStatus}
-                onTabPress={actions.cycleNextWord}
-            />
+    const extractionButton = (
+        <div className="fixed bottom-6 left-6 z-50">
+            <Button
+                variant="outline"
+                onClick={actions.handleQuitMatch}
+                className="font-texte border-destructive/50 text-destructive hover:bg-destructive rounded-full bg-black/40 shadow-lg backdrop-blur-md transition-all hover:text-white"
+            >
+                <LogOut className="mr-2 h-4 w-4" />
+                <span className="hidden sm:inline">EXTRACTION</span>
+            </Button>
+        </div>
+    );
 
-            <div className="absolute top-6 right-6 left-6 z-50 flex items-start justify-between">
-                <Button
-                    variant="ghost"
-                    onClick={actions.handleQuitMatch}
-                    className="font-texte shrink-0"
-                >
-                    <ArrowLeft className="mr-2 h-5 w-5" /> Quitter
-                </Button>
-
-                <div className="flex gap-4 md:gap-6">
-                    {derived.topPlayer &&
-                        derived.topPlayer.id !== user?.id &&
-                        derived.topPlayer.score > 0 && (
-                            <div className="hidden flex-col items-center rounded-xl border border-white/10 bg-white/5 px-3 py-2 sm:flex md:px-4">
-                                <span className="font-texte text-secondary flex items-center gap-1 text-[10px] tracking-widest uppercase">
-                                    <Crown className="h-3 w-3" /> 1er : {derived.topPlayer.username}
-                                </span>
-                                <div className="font-titre text-secondary text-xl">
-                                    {derived.topPlayer.score} pts
-                                </div>
-                            </div>
-                        )}
-
-                    <div className="font-titre text-2xl text-white drop-shadow-md">
-                        {user && state.match.players[user.id]
-                            ? state.match.players[user.id].score
-                            : 0}{' '}
-                        <span className="text-sm text-white/50">pts</span>
+    if (match.sync_round_status === 'transition') {
+        return (
+            <div className="relative">
+                {extractionButton}
+                <FillyricsPreview
+                    currentSong={song}
+                    contracts={state.contracts}
+                    choiceCountdown={state.timeLeft}
+                    audioRef={audioRef}
+                    isFetchingMore={false}
+                    isLastRound={derived.currentRoundIndex === match.playlist.length - 1}
+                    isExtractionModalOpen={false}
+                    canSkip={derived.isDriver}
+                    onTriggerNext={actions.handleSkipPreview}
+                    onPlay={actions.handleReady}
+                />
+                {derived.isReady && (
+                    <div className="pointer-events-none fixed bottom-6 left-1/2 z-40 -translate-x-1/2 rounded-full border border-white/10 bg-black/60 px-6 py-2.5 backdrop-blur-md">
+                        <span className="font-texte text-secondary text-xs tracking-widest uppercase">
+                            Prêt ! En attente des autres joueurs...
+                        </span>
                     </div>
-                </div>
+                )}
             </div>
+        );
+    }
 
-            <div className="mb-6 flex w-full shrink-0 flex-col items-center">
-                <div
-                    className={`font-titre mb-2 flex items-center gap-4 text-6xl md:text-7xl ${state.timeLeft <= 10 && !isTransition ? 'animate-pulse text-orange-500' : 'text-destructive drop-shadow-[0_0_20px_rgba(255,42,95,0.5)]'}`}
-                >
-                    <Timer className="h-12 w-12 md:h-16 md:w-16" /> {state.timeLeft}s
+    if (derived.hasAnswered) {
+        return (
+            <div className="bg-background text-foreground relative flex min-h-screen flex-col items-center p-6 pt-24">
+                {extractionButton}
+                <div className="mb-6 flex w-full shrink-0 flex-col items-center">
+                    <div
+                        className={`font-titre mb-2 flex items-center gap-4 text-6xl md:text-7xl ${state.timeLeft <= 10 ? 'animate-pulse text-orange-500' : 'text-destructive drop-shadow-[0_0_20px_rgba(255,42,95,0.5)]'}`}
+                    >
+                        <Timer className="h-12 w-12 md:h-16 md:w-16" /> {state.timeLeft}s
+                    </div>
+                    <p className="font-texte text-sm tracking-widest text-white/50 uppercase">
+                        Piste {derived.currentRoundIndex + 1} / {match.playlist.length}
+                    </p>
                 </div>
-                <p className="font-texte text-sm tracking-widest text-white/50 uppercase">
-                    Piste {derived.currentRoundIndex + 1} / {state.match.playlist.length}
-                </p>
-            </div>
 
-            <div className="flex w-full max-w-4xl flex-1 flex-col items-center gap-6">
-                {isTransition && derived.currentSong && (
-                    <div className="flex w-full max-w-md items-center gap-4 rounded-xl bg-white/5 p-3">
+                <div className="flex w-full max-w-md flex-col items-center gap-6">
+                    <div className="flex w-full items-center gap-4 rounded-xl bg-white/5 p-3">
                         <img
-                            src={derived.currentSong.album.cover_xl}
+                            src={song.album.cover_xl}
                             alt="Cover"
                             className="h-16 w-16 rounded-lg object-cover shadow-lg"
                         />
                         <div className="flex flex-col overflow-hidden text-left">
-                            <p className="font-titre truncate text-lg text-white">
-                                {derived.currentSong.title}
-                            </p>
+                            <p className="font-titre truncate text-lg text-white">{song.title}</p>
                             <p className="font-texte truncate text-sm text-white/50">
-                                {derived.currentSong.artist.name}
+                                {song.artist.name}
                             </p>
                         </div>
                     </div>
-                )}
 
-                <div className="w-full">
-                    <LyricsGrid
-                        lyricsData={state.lyricsData}
-                        isFetchingLyrics={!state.lyricsData}
-                        gameStatus={state.gameStatus}
-                        lastFoundWord={state.lastFoundWord}
-                        alignment="center"
-                        activeWordCoords={state.activeWordCoords}
-                        currentInput={state.currentInput}
-                        onWordClick={actions.handleWordClick}
-                    />
-                </div>
-
-                {state.gameStatus === 'won' && !isTransition && (
                     <p className="font-texte text-secondary text-center tracking-widest uppercase">
-                        Tout trouvé ! En attente des autres joueurs...
+                        En attente des autres joueurs...
                     </p>
-                )}
 
-                {isTransition && (
-                    <div className="w-full max-w-md rounded-2xl border border-white/5 bg-black/20 p-4">
+                    <div className="w-full rounded-2xl border border-white/5 bg-black/20 p-4">
                         <h3 className="font-texte mb-3 text-center text-xs tracking-widest text-white/50 uppercase">
                             Top 5 en direct
                         </h3>
@@ -153,8 +144,25 @@ export default function FillyricsMultiplayerGameScreen() {
                             ))}
                         </div>
                     </div>
-                )}
+                </div>
             </div>
+        );
+    }
+
+    return (
+        <div className="relative">
+            {extractionButton}
+            <FillyricsGameRound
+                key={`${match.id}_${derived.currentRoundIndex}`}
+                sessionId={state.sessionId}
+                song={song}
+                nextSong={derived.nextSong}
+                roundIndex={derived.currentRoundIndex}
+                currentContractTime={state.contracts[0]}
+                seed={`${match.id}_${derived.currentRoundIndex}`}
+                onRoundEnd={actions.handleRoundEnd}
+                onSkip={actions.handleRoundSkip}
+            />
         </div>
     );
 }

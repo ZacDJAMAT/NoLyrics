@@ -14,6 +14,7 @@ interface FillyricsPreviewProps {
     isExtractionModalOpen: boolean;
     onTriggerNext: () => void;
     onPlay: () => void;
+    canSkip?: boolean;
 }
 
 export default function FillyricsPreview({
@@ -26,9 +27,10 @@ export default function FillyricsPreview({
     isExtractionModalOpen,
     onTriggerNext,
     onPlay,
+    canSkip = true,
 }: FillyricsPreviewProps) {
     const handleSwipeSkip = (_e: any, info: PanInfo) => {
-        if (info.offset.y < -50 && !isExtractionModalOpen) onTriggerNext();
+        if (canSkip && info.offset.y < -50 && !isExtractionModalOpen) onTriggerNext();
     };
 
     return (
@@ -80,7 +82,7 @@ export default function FillyricsPreview({
                             animate={{ opacity: 1, y: 0, scale: 1 }}
                             exit={{ opacity: 0, y: -300, scale: 0.8 }}
                             transition={{ type: 'spring', stiffness: 250, damping: 25 }}
-                            drag="y"
+                            drag={canSkip ? 'y' : false}
                             dragConstraints={{ top: 0, bottom: 0 }}
                             onDragEnd={handleSwipeSkip}
                             className="flex w-full cursor-grab flex-col items-center active:cursor-grabbing"
@@ -99,32 +101,36 @@ export default function FillyricsPreview({
                         </motion.div>
                     </AnimatePresence>
 
-                    <div className="absolute top-32 right-0 z-30 -translate-y-1/2 sm:-right-4 md:top-40">
-                        <Button
-                            onClick={onTriggerNext}
-                            variant="ghost"
-                            disabled={(isFetchingMore && isLastRound) || isExtractionModalOpen}
-                            className="group flex h-14 w-14 items-center justify-center rounded-full border border-white/10 bg-black/40 shadow-xl backdrop-blur-md hover:bg-white/10 disabled:opacity-50"
-                        >
-                            {isFetchingMore && isLastRound ? (
-                                <Loader2 className="h-8 w-8 animate-spin text-white/50" />
-                            ) : (
-                                <ChevronDown className="h-8 w-8 text-white/70 transition-all group-hover:scale-110 group-hover:text-white" />
-                            )}
-                        </Button>
-                    </div>
+                    {canSkip && (
+                        <div className="absolute top-32 right-0 z-30 -translate-y-1/2 sm:-right-4 md:top-40">
+                            <Button
+                                onClick={onTriggerNext}
+                                variant="ghost"
+                                disabled={(isFetchingMore && isLastRound) || isExtractionModalOpen}
+                                className="group flex h-14 w-14 items-center justify-center rounded-full border border-white/10 bg-black/40 shadow-xl backdrop-blur-md hover:bg-white/10 disabled:opacity-50"
+                            >
+                                {isFetchingMore && isLastRound ? (
+                                    <Loader2 className="h-8 w-8 animate-spin text-white/50" />
+                                ) : (
+                                    <ChevronDown className="h-8 w-8 text-white/70 transition-all group-hover:scale-110 group-hover:text-white" />
+                                )}
+                            </Button>
+                        </div>
+                    )}
                 </div>
 
-                <motion.div
-                    animate={{ y: [0, -10, 0] }}
-                    transition={{ repeat: Infinity, duration: 2 }}
-                    className="pointer-events-none mb-6 flex flex-col items-center text-white/40"
-                >
-                    <ChevronUp className="mb-1 h-6 w-6" />
-                    <span className="font-texte text-center text-xs tracking-widest uppercase">
-                        Swipe vers le haut
-                    </span>
-                </motion.div>
+                {canSkip && (
+                    <motion.div
+                        animate={{ y: [0, -10, 0] }}
+                        transition={{ repeat: Infinity, duration: 2 }}
+                        className="pointer-events-none mb-6 flex flex-col items-center text-white/40"
+                    >
+                        <ChevronUp className="mb-1 h-6 w-6" />
+                        <span className="font-texte text-center text-xs tracking-widest uppercase">
+                            Swipe vers le haut
+                        </span>
+                    </motion.div>
+                )}
 
                 <div className="z-20 flex w-full gap-4">
                     <Button

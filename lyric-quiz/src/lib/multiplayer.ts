@@ -168,7 +168,8 @@ export const setPlayerFinished = async (matchId: string, userId: string): Promis
 
 export const startMatch = async (
     matchId: string,
-    firstRoundSeconds: number = 25
+    firstRoundSeconds: number = 25,
+    firstRoundStatus: 'playing' | 'transition' = 'playing'
 ): Promise<void> => {
     try {
         const endsAt = new Date();
@@ -181,7 +182,7 @@ export const startMatch = async (
                 started_at: new Date().toISOString(),
 
                 sync_round_index: 0,
-                sync_round_status: 'playing',
+                sync_round_status: firstRoundStatus,
                 sync_round_ends_at: endsAt.toISOString(),
             })
             .eq('id', matchId);

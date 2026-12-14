@@ -15,6 +15,7 @@ interface FillyricsGameRoundProps {
     sessionId: string;
     roundIndex: number;
     currentContractTime: number;
+    seed?: string;
 
     onSkip: () => void;
     onRoundEnd: (
@@ -32,6 +33,7 @@ export default function FillyricsGameRound({
     onRoundEnd,
     onSkip,
     currentContractTime,
+    seed,
 }: FillyricsGameRoundProps) {
     const [nextRoundTimer, setNextRoundTimer] = useState(5);
     const hasEnded = useRef(false);
@@ -65,7 +67,7 @@ export default function FillyricsGameRound({
         foundWordsCount,
         totalWords,
         savedContractTime,
-    } = useFillyricsGame(sessionId, song, roundIndex, currentContractTime, handleError);
+    } = useFillyricsGame(sessionId, song, roundIndex, currentContractTime, handleError, seed);
 
     const handleWordClick = useCallback(
         (l: number, w: number) => {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchLyrics } from '@/utils/api';
-import { parseFillyrics } from '@/utils/fillyricsParser';
+import { createSeededRng, parseFillyrics } from '@/utils/fillyricsParser';
 import { normalizeWord } from '@/utils/lyricsParser';
 import { GameStatus, Song, Word } from '@/types';
 import { useAuth } from '@/contexts/AuthContext';
@@ -11,7 +11,8 @@ export const useFillyricsGame = (
     song: Song,
     roundIndex: number,
     currentContractTime: number,
-    onError: (message: string) => void
+    onError: (message: string) => void,
+    seed?: string
 ) => {
     const [lyricsData, setLyricsData] = useState<Word[][] | null>(null);
     const [totalWords, setTotalWords] = useState<number>(0);
@@ -72,7 +73,8 @@ export const useFillyricsGame = (
 
                 const { parsedLyrics, totalWords: actualWords } = parseFillyrics(
                     rawLyrics,
-                    targetWordCount
+                    targetWordCount,
+                    seed ? createSeededRng(seed) : undefined
                 );
                 if (ignore) return;
 
@@ -104,7 +106,7 @@ export const useFillyricsGame = (
         return () => {
             ignore = true;
         };
-    }, [song, onError, targetWordCount, findNextTarget]);
+    }, [song, onError, targetWordCount, findNextTarget, seed]);
 
     useEffect(() => {
         let timer: ReturnType<typeof setInterval>;

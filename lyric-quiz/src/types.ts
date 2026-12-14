@@ -67,6 +67,8 @@ export interface PlayerState {
     has_finished: boolean;
     has_abandoned: boolean;
     last_answered_round: number;
+    ready_round?: number;
+    contracts?: number[];
 }
 
 export interface MultiplayerMatch {

@@ -1,7 +1,7 @@
 import { fetchLyrics, getArtistTopTracks } from '@/utils/api';
 import { Song } from '@/types';
 
-const ONLINE_SONG_COUNT = 10;
+const ONLINE_SONG_COUNT = 15;
 
 export const buildFillyricsOnlinePlaylist = async (
     artistIds: (string | number)[]

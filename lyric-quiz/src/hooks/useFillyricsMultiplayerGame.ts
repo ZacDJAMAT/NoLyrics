@@ -9,114 +9,86 @@ import {
     getRoundDriverId,
     joinMatch,
     patchPlayer,
-    recordPlayerGuess,
+    setPlayerFinished,
     setRematchId,
     subscribeToMatch,
     updateMatchSync,
 } from '@/lib/multiplayer';
 import { buildFillyricsOnlinePlaylist } from '@/lib/fillyricsOnline';
-import { createSeededRng, parseFillyrics } from '@/utils/fillyricsParser';
-import { normalizeWord } from '@/utils/lyricsParser';
-import { MultiplayerMatch, Song, Word } from '@/types';
+import { MultiplayerMatch, Song } from '@/types';
 
-const PLAY_SECONDS = 60;
-const TRANSITION_SECONDS = 6;
+const PREVIEW_SECONDS = 30;
+const PLAY_SECONDS = 50;
+const CONTRACT_TIME = 30;
+const MAX_CONTRACTS = 5;
+const INITIAL_CONTRACTS: number[] = Array(MAX_CONTRACTS).fill(CONTRACT_TIME);
 
-type Coords = { l: number; w: number };
+type LocalState = { contracts: number[]; score: number; perfects: number };
+type RoundStats = {
+    foundWords: number;
+    totalWords: number;
+    speedBonus: number;
+    timeLeftRound: number;
+};
 
-const foundKey = (matchId: string, round: number) => `fillyrics_${matchId}_${round}_found`;
+const stateKey = (matchId: string) => `fillyrics_${matchId}_state`;
 
-const loadFound = (matchId: string, round: number): [number, number][] => {
+const loadState = (matchId: string | undefined): LocalState | null => {
+    if (!matchId) return null;
     try {
-        const raw = sessionStorage.getItem(foundKey(matchId, round));
-        const arr = raw ? JSON.parse(raw) : [];
-        return Array.isArray(arr) ? arr : [];
+        const raw = sessionStorage.getItem(stateKey(matchId));
+        const parsed = raw ? JSON.parse(raw) : null;
+        return parsed && Array.isArray(parsed.contracts) ? parsed : null;
     } catch {
-        return [];
+        return null;
     }
 };
 
-const saveFound = (matchId: string, round: number, l: number, w: number) => {
+const saveState = (matchId: string, state: LocalState) => {
     try {
-        const arr = loadFound(matchId, round);
-        arr.push([l, w]);
-        sessionStorage.setItem(foundKey(matchId, round), JSON.stringify(arr));
+        sessionStorage.setItem(stateKey(matchId), JSON.stringify(state));
     } catch {
         /* ignore */
     }
-};
-
-const findNextHidden = (data: Word[][], startL: number, startW: number): Coords | null => {
-    for (let l = startL; l < data.length; l++) {
-        const wStart = l === startL ? startW + 1 : 0;
-        for (let w = wStart; w < data[l].length; w++) {
-            if (data[l][w].isHidden && !data[l][w].isFound) return { l, w };
-        }
-    }
-    return null;
 };
 
 export function useFillyricsMultiplayerGame(matchId: string | undefined, user: any) {
     const navigate = useNavigate();
 
     const [match, setMatch] = useState<MultiplayerMatch | null>(null);
-    const [showEndScreen, setShowEndScreen] = useState(false);
     const [isCreatingRematch, setIsCreatingRematch] = useState(false);
     const [isJoiningRematch, setIsJoiningRematch] = useState(false);
     const [timeLeft, setTimeLeft] = useState<number | null>(null);
 
-    const [lyricsData, setLyricsData] = useState<Word[][] | null>(null);
-    const [activeWordCoords, setActiveWordCoords] = useState<Coords | null>(null);
-    const [currentInput, setCurrentInput] = useState('');
-    const [foundWordsCountRaw, setFoundWordsCount] = useState(0);
-    const [dataRound, setDataRound] = useState<number | null>(null);
-    const [lastFoundWord, setLastFoundWord] = useState<string | null>(null);
-    const scoreRef = useRef(0);
+    const [initialState] = useState(() => loadState(matchId));
+    const [contracts, setContracts] = useState<number[]>(
+        initialState?.contracts ?? INITIAL_CONTRACTS
+    );
+    const contractsRef = useRef<number[]>(initialState?.contracts ?? INITIAL_CONTRACTS);
+    const scoreRef = useRef(initialState?.score ?? 0);
+    const perfectsRef = useRef(initialState?.perfects ?? 0);
+    const [readyRound, setReadyRound] = useState(-1);
+    const [answeredRound, setAnsweredRound] = useState(-1);
 
-    const isHost = user?.id === match?.host_id;
+    const sessionId = useMemo(() => crypto.randomUUID(), []);
+
+    const me = user && match ? match.players[user.id] : undefined;
     const isDriver = !!user && getRoundDriverId(match) === user.id;
-    const isPlayer = user && match ? !!match.players[user.id] : false;
+    const isPlayer = !!me;
     const isSpectator = !isPlayer;
+    const isEliminated = !!me?.has_finished;
+    const isFinished = match?.status === 'finished';
 
     const currentRoundIndex = match?.sync_round_index || 0;
-    const currentSong =
-        match && match.playlist ? (match.playlist[currentRoundIndex] as Song) : null;
+    const playlist = (match?.playlist || []) as Song[];
+    const currentSong = playlist[currentRoundIndex] || null;
+    const nextSong = playlist[currentRoundIndex + 1] || null;
+    const isReady = readyRound === currentRoundIndex || me?.ready_round === currentRoundIndex;
+    const hasAnswered =
+        answeredRound >= currentRoundIndex || (me?.last_answered_round ?? -1) >= currentRoundIndex;
+
     const playersList = match ? Object.values(match.players) : [];
     const sortedPlayers = [...playersList].sort((a, b) => b.score - a.score);
-    const topPlayer = sortedPlayers.length > 0 ? sortedPlayers[0] : null;
-
-    const lyricsRaw = currentSong?.cachedLyrics || null;
-    const parsed = useMemo(() => {
-        if (!lyricsRaw || !matchId) return null;
-        const targetWordCount = Math.min(5 + Math.floor(currentRoundIndex / 2), 15);
-        return parseFillyrics(
-            lyricsRaw,
-            targetWordCount,
-            createSeededRng(`${matchId}_${currentRoundIndex}`)
-        );
-    }, [lyricsRaw, matchId, currentRoundIndex]);
-
-    const totalWords = parsed?.totalWords || 0;
-    const roundStatus = match?.sync_round_status;
-    const isStale = dataRound !== currentRoundIndex;
-    const foundWordsCount = isStale ? 0 : foundWordsCountRaw;
-    const allFound = totalWords > 0 && foundWordsCount >= totalWords;
-
-    const revealedData = useMemo(
-        () =>
-            parsed
-                ? parsed.parsedLyrics.map((line) => line.map((w) => ({ ...w, isFound: true })))
-                : null,
-        [parsed]
-    );
-
-    const displayData = roundStatus === 'transition' ? revealedData : isStale ? null : lyricsData;
-    const gameStatus: 'playing' | 'won' | 'lost' =
-        roundStatus === 'playing' && !allFound && !isSpectator
-            ? 'playing'
-            : roundStatus === 'transition' || allFound
-              ? 'won'
-              : 'lost';
 
     useEffect(() => {
         if (!matchId) return;
@@ -155,87 +127,50 @@ export function useFillyricsMultiplayerGame(matchId: string | undefined, user: a
         return () => clearInterval(interval);
     }, [match?.sync_round_ends_at, match?.status]);
 
-    const hasTriggeredTransition = useRef(-1);
-    const hasTriggeredNextRound = useRef(-1);
+    const lastTriggerRef = useRef('');
+    const trigger = useCallback((key: string, action: () => Promise<boolean>) => {
+        if (lastTriggerRef.current === key) return;
+        lastTriggerRef.current = key;
+        action().then((ok) => {
+            if (!ok) lastTriggerRef.current = '';
+        });
+    }, []);
+
+    const advanceToPreview = useCallback(
+        (m: MultiplayerMatch, fromIndex: number) =>
+            fromIndex >= m.playlist.length - 1
+                ? finishMatch(m.id)
+                : updateMatchSync(m.id, fromIndex + 1, 'transition', PREVIEW_SECONDS),
+        []
+    );
 
     useEffect(() => {
         if (!isDriver || !match || match.status !== 'playing' || !match.sync_round_ends_at) return;
 
-        const endsAt = new Date(match.sync_round_ends_at).getTime();
+        const i = match.sync_round_index || 0;
+        const expired = Date.now() >= new Date(match.sync_round_ends_at).getTime();
         const activePlayers = Object.values(match.players).filter(
             (p) => !p.has_abandoned && !p.has_finished
         );
-        const allAnswered =
-            activePlayers.length > 0 &&
-            activePlayers.every((p) => p.last_answered_round === currentRoundIndex);
-        const fastForward = match.sync_round_status === 'playing' && allAnswered;
 
-        if (Date.now() >= endsAt || fastForward) {
-            if (
-                match.sync_round_status === 'playing' &&
-                hasTriggeredTransition.current !== currentRoundIndex
-            ) {
-                hasTriggeredTransition.current = currentRoundIndex;
-                updateMatchSync(match.id, currentRoundIndex, 'transition', TRANSITION_SECONDS).then(
-                    (ok) => {
-                        if (!ok) hasTriggeredTransition.current = -1;
-                    }
+        if (match.sync_round_status === 'transition') {
+            const allReady =
+                activePlayers.length > 0 && activePlayers.every((p) => p.ready_round === i);
+            if (expired || allReady)
+                trigger(`transition_${i}`, () =>
+                    updateMatchSync(match.id, i, 'playing', PLAY_SECONDS)
                 );
-            } else if (
-                match.sync_round_status === 'transition' &&
-                hasTriggeredNextRound.current !== currentRoundIndex
-            ) {
-                hasTriggeredNextRound.current = currentRoundIndex;
-                if (currentRoundIndex >= match.playlist.length - 1) {
-                    finishMatch(match.id).then((ok) => {
-                        if (!ok) hasTriggeredNextRound.current = -1;
-                    });
-                } else {
-                    updateMatchSync(match.id, currentRoundIndex + 1, 'playing', PLAY_SECONDS).then(
-                        (ok) => {
-                            if (!ok) hasTriggeredNextRound.current = -1;
-                        }
-                    );
-                }
-            }
+        } else {
+            const allAnswered =
+                activePlayers.length > 0 && activePlayers.every((p) => p.last_answered_round >= i);
+            if (expired || allAnswered) trigger(`playing_${i}`, () => advanceToPreview(match, i));
         }
-    }, [timeLeft, isDriver, match, currentRoundIndex]);
-
-    useEffect(() => {
-        if (!parsed) {
-            setLyricsData(null);
-            setDataRound(null);
-            return;
-        }
-        let data = parsed.parsedLyrics;
-        let restored = 0;
-        if (matchId) {
-            const saved = loadFound(matchId, currentRoundIndex);
-            if (saved.length > 0) {
-                data = data.map((line) => [...line]);
-                for (const [l, w] of saved) {
-                    const word = data[l]?.[w];
-                    if (word && word.isHidden && !word.isFound) {
-                        data[l][w] = { ...word, isFound: true };
-                        restored++;
-                    }
-                }
-            }
-        }
-        setLyricsData(data);
-        setDataRound(currentRoundIndex);
-        setActiveWordCoords(findNextHidden(data, 0, -1));
-        setCurrentInput('');
-        setFoundWordsCount(restored);
-        setLastFoundWord(null);
-        scoreRef.current = (user && match?.players[user.id]?.score) || 0;
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [parsed]);
+    }, [timeLeft, isDriver, match, trigger, advanceToPreview]);
 
     useEffect(() => {
         if (!match || match.status !== 'playing' || !match.started_at) return;
         const checkTimeout = () => {
-            if (Date.now() - new Date(match.started_at!).getTime() > 15 * 60 * 1000)
+            if (Date.now() - new Date(match.started_at!).getTime() > 25 * 60 * 1000)
                 forceFinishMatch(match.id);
         };
         const interval = setInterval(checkTimeout, 10000);
@@ -243,11 +178,7 @@ export function useFillyricsMultiplayerGame(matchId: string | undefined, user: a
     }, [match?.status, match?.started_at, match?.id]);
 
     useEffect(() => {
-        if (match?.status === 'finished' && !showEndScreen) setShowEndScreen(true);
-    }, [match?.status, showEndScreen]);
-
-    useEffect(() => {
-        if (!matchId || isSpectator || showEndScreen) return;
+        if (!matchId || isSpectator || isEliminated || isFinished) return;
         const handleBeforeUnload = (e: BeforeUnloadEvent) => {
             e.preventDefault();
         };
@@ -260,86 +191,68 @@ export function useFillyricsMultiplayerGame(matchId: string | undefined, user: a
             window.removeEventListener('beforeunload', handleBeforeUnload);
             window.removeEventListener('unload', handleUnload);
         };
-    }, [matchId, isSpectator, showEndScreen, user]);
+    }, [matchId, isSpectator, isEliminated, isFinished, user]);
 
-    const handleInputChange = useCallback(
-        (text: string) => {
-            if (
-                gameStatus !== 'playing' ||
-                isStale ||
-                !activeWordCoords ||
-                !lyricsData ||
-                !match ||
-                !user
-            )
-                return;
+    const handleReady = useCallback(() => {
+        if (!match || !user || !isPlayer || match.sync_round_status !== 'transition' || isReady)
+            return;
+        const i = match.sync_round_index || 0;
+        setReadyRound(i);
+        patchPlayer(match.id, user.id, { ready_round: i });
+    }, [match, user, isPlayer, isReady]);
 
-            const normalizedInput = normalizeWord(text);
-            if (!normalizedInput) {
-                setCurrentInput(text);
-                return;
-            }
+    const handleSkipPreview = useCallback(() => {
+        if (!isDriver || !match || match.sync_round_status !== 'transition') return;
+        const i = match.sync_round_index || 0;
+        trigger(`transition_${i}`, () => advanceToPreview(match, i));
+    }, [isDriver, match, trigger, advanceToPreview]);
 
-            const target = lyricsData[activeWordCoords.l][activeWordCoords.w];
-            if (target.normalized !== normalizedInput) {
-                setCurrentInput(text);
-                return;
-            }
+    const handleRoundEnd = useCallback(
+        async (won: boolean, points: number, stats: RoundStats) => {
+            if (!match || !user) return;
+            const i = currentRoundIndex;
 
-            scoreRef.current += target.original.length * 10;
-            const newFound = foundWordsCount + 1;
-            saveFound(match.id, currentRoundIndex, activeWordCoords.l, activeWordCoords.w);
-            setFoundWordsCount(newFound);
-            setCurrentInput('');
-            setLastFoundWord(target.normalized);
-
-            const newData = [...lyricsData];
-            newData[activeWordCoords.l] = [...newData[activeWordCoords.l]];
-            newData[activeWordCoords.l][activeWordCoords.w] = { ...target, isFound: true };
-            setLyricsData(newData);
-
-            if (newFound >= totalWords) {
-                setActiveWordCoords(null);
-                recordPlayerGuess(match.id, user.id, scoreRef.current, currentRoundIndex);
+            const next = [...contractsRef.current];
+            const isPerfect = stats.foundWords === stats.totalWords && stats.totalWords > 0;
+            if (!won) {
+                next.shift();
+                perfectsRef.current = 0;
             } else {
-                setActiveWordCoords(
-                    findNextHidden(newData, activeWordCoords.l, activeWordCoords.w)
-                );
-                patchPlayer(match.id, user.id, { score: scoreRef.current });
+                next[0] = CONTRACT_TIME;
+                if (isPerfect) {
+                    perfectsRef.current += 1;
+                    if (perfectsRef.current >= 3) {
+                        if (next.length < MAX_CONTRACTS) next.push(CONTRACT_TIME);
+                        perfectsRef.current = 0;
+                    }
+                } else {
+                    perfectsRef.current = 0;
+                }
             }
+
+            const score = Math.max(scoreRef.current, match.players[user.id]?.score ?? 0) + points;
+            scoreRef.current = score;
+            contractsRef.current = next;
+            setContracts(next);
+            setAnsweredRound(i);
+            saveState(match.id, { contracts: next, score, perfects: perfectsRef.current });
+
+            await patchPlayer(match.id, user.id, {
+                score,
+                last_answered_round: i,
+                contracts: next,
+            });
+            if (next.length <= 0) await setPlayerFinished(match.id, user.id);
         },
-        [
-            gameStatus,
-            isStale,
-            activeWordCoords,
-            lyricsData,
-            match,
-            user,
-            foundWordsCount,
-            totalWords,
-            currentRoundIndex,
-        ]
+        [match, user, currentRoundIndex]
     );
 
-    const cycleNextWord = useCallback(() => {
-        if (gameStatus !== 'playing' || !activeWordCoords || !lyricsData) return;
-        const next =
-            findNextHidden(lyricsData, activeWordCoords.l, activeWordCoords.w) ||
-            findNextHidden(lyricsData, 0, -1);
-        if (next) {
-            setActiveWordCoords(next);
-            setCurrentInput('');
-        }
-    }, [gameStatus, activeWordCoords, lyricsData]);
-
-    const handleWordClick = useCallback(
-        (l: number, w: number) => {
-            if (gameStatus !== 'playing') return;
-            setActiveWordCoords({ l, w });
-            setCurrentInput('');
-        },
-        [gameStatus]
-    );
+    const handleRoundSkip = useCallback(() => {
+        if (!match || !user) return;
+        const i = currentRoundIndex;
+        setAnsweredRound(i);
+        patchPlayer(match.id, user.id, { last_answered_round: i });
+    }, [match, user, currentRoundIndex]);
 
     const handleQuitMatch = async () => {
         if (
@@ -349,7 +262,7 @@ export function useFillyricsMultiplayerGame(matchId: string | undefined, user: a
             match &&
             user
         ) {
-            if (isPlayer && !showEndScreen) await abandonMatch(match.id, user.id);
+            if (isPlayer && !isEliminated && !isFinished) await abandonMatch(match.id, user.id);
             navigate('/mode/fillyrics');
         }
     };
@@ -403,30 +316,28 @@ export function useFillyricsMultiplayerGame(matchId: string | undefined, user: a
         state: {
             match,
             timeLeft: timeLeft || 0,
-            showEndScreen,
+            contracts,
+            sessionId,
             isCreatingRematch,
             isJoiningRematch,
-            lyricsData: displayData,
-            activeWordCoords,
-            currentInput,
-            lastFoundWord,
-            gameStatus,
-            foundWordsCount,
-            totalWords,
         },
         derived: {
-            isHost,
+            isDriver,
             isPlayer,
             isSpectator,
+            isEliminated,
+            isReady,
+            hasAnswered,
             currentRoundIndex,
             currentSong,
+            nextSong,
             sortedPlayers,
-            topPlayer,
         },
         actions: {
-            handleInputChange,
-            cycleNextWord,
-            handleWordClick,
+            handleReady,
+            handleSkipPreview,
+            handleRoundEnd,
+            handleRoundSkip,
             handleQuitMatch,
             handleCreateRematch,
             handleJoinRematch,
