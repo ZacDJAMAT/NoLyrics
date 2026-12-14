@@ -17,6 +17,7 @@ interface SharedSearchProps {
     maxResults?: number;
     disableTrending?: boolean;
     disablePagination?: boolean;
+    restrictToArtistIds?: string[];
 
     renderSongCard?: (
         song: Song,
@@ -42,6 +43,7 @@ export default function SharedSearch({
     maxResults,
     disableTrending = false,
     disablePagination = false,
+    restrictToArtistIds,
 }: SharedSearchProps) {
     const { user, isGuest } = useAuth();
     const { favorites, isFavorite, toggleFavorite } = useFavorites();
@@ -71,7 +73,14 @@ export default function SharedSearch({
         setIsLoadingSearch(true);
 
         try {
-            if (activeTab === 'songs') {
+            if (activeTab === 'songs' && restrictToArtistIds) {
+                const data = await searchSongs(searchQuery, 1, 50);
+                const filtered = data.results.filter((s) =>
+                    restrictToArtistIds.includes(s.artist.id.toString())
+                );
+                setSongResults(filtered);
+                setTotalSearchItems(filtered.length);
+            } else if (activeTab === 'songs') {
                 const data = await searchSongs(searchQuery, page, itemsPerSearchPage);
                 setSongResults(data.results);
                 setTotalSearchItems(data.total);

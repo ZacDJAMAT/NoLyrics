@@ -144,6 +144,13 @@ export default function MultiplayerGameScreen() {
                                 maxResults={1}
                                 disableTrending={true}
                                 disablePagination={true}
+                                restrictToArtistIds={[
+                                    ...new Set(
+                                        (state.match.playlist || []).map((s: any) =>
+                                            s.artist.id.toString()
+                                        )
+                                    ),
+                                ] as string[]}
                                 renderSongCard={(song) => (
                                     <div
                                         onClick={() => actions.handleGuess(song)}

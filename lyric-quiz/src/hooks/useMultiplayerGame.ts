@@ -190,7 +190,7 @@ export function useMultiplayerGame(matchId: string | undefined, user: any) {
         if (!match || match.sync_round_status !== 'transition') return;
         if (localGuessRef.current === 'idle') {
             setLocalGuessStatus('lost');
-            if (!isSpectator) {
+            if (!isSpectator && !audio.hasError) {
                 setLives((prev) => {
                     const newLives = Math.max(0, prev - 1);
 
@@ -271,7 +271,8 @@ export function useMultiplayerGame(matchId: string | undefined, user: any) {
             return;
         const isCorrect =
             selectedSong.id.toString() === currentSong.id.toString() ||
-            selectedSong.title.toLowerCase().trim() === currentSong.title.toLowerCase().trim();
+            (selectedSong.title.toLowerCase().trim() === currentSong.title.toLowerCase().trim() &&
+                selectedSong.artist.id.toString() === currentSong.artist.id.toString());
 
         const currentDbScore = match.players[user!.id]?.score || 0;
 

@@ -43,12 +43,8 @@ export default function BlindTestGameScreen() {
 
     const hasAutoPlayed = useRef(false);
 
-    if (!selection || selection.length === 0) {
-        return <Navigate to="/mode/blindtest" replace />;
-    }
-
     const { playlist, currentSong, isLoading, error, nextRound, currentRoundIndex } =
-        useBlindTestPlaylist(selection);
+        useBlindTestPlaylist(selection || []);
 
     const { isReady, isPlaying, playSnippet, hasError } = useBlindTestAudio(
         currentSong?.preview || null
@@ -67,13 +63,6 @@ export default function BlindTestGameScreen() {
         isGameOver,
     } = useBlindTestGame();
 
-    useEffect(() => {
-        if (isReady && !hasError && roundStatus === 'playing' && !hasAutoPlayed.current) {
-            hasAutoPlayed.current = true;
-            playSnippet(1500);
-        }
-    }, [isReady, hasError, roundStatus, playSnippet]);
-
     const handleHintClick = () => {
         useHint();
         playSnippet(currentDurationMs + 500);
@@ -83,7 +72,8 @@ export default function BlindTestGameScreen() {
         if (!currentSong) return;
         const isCorrect =
             selectedSong.id.toString() === currentSong.id.toString() ||
-            selectedSong.title.toLowerCase().trim() === currentSong.title.toLowerCase().trim();
+            (selectedSong.title.toLowerCase().trim() === currentSong.title.toLowerCase().trim() &&
+                selectedSong.artist.id.toString() === currentSong.artist.id.toString());
 
         submitGuess(isCorrect);
     };
@@ -141,6 +131,10 @@ export default function BlindTestGameScreen() {
         hintsUsed,
         selection,
     ]);
+
+    if (!selection || selection.length === 0) {
+        return <Navigate to="/mode/blindtest" replace />;
+    }
 
     if (isLoading) {
         return (
@@ -321,6 +315,9 @@ export default function BlindTestGameScreen() {
                             maxResults={1}
                             disableTrending={true}
                             disablePagination={true}
+                            restrictToArtistIds={[
+                                ...new Set(playlist.map((s) => s.artist.id.toString())),
+                            ]}
                             renderSongCard={(song) => (
                                 <div
                                     key={`search-${song.id}`}
