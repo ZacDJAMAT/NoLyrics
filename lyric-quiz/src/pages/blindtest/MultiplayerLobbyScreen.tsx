@@ -11,6 +11,8 @@ export default function MultiplayerLobbyScreen() {
     const { matchId } = useParams<{ matchId: string }>();
     const navigate = useNavigate();
     const { user } = useAuth();
+    const isFill = !!matchId?.startsWith('fill_');
+    const basePath = isFill ? '/mode/fillyrics' : '/mode/blindtest';
 
     const [match, setMatch] = useState<MultiplayerMatch | null>(null);
     const [isLoading, setIsLoading] = useState(true);
@@ -29,13 +31,13 @@ export default function MultiplayerLobbyScreen() {
 
             if (error || !data) {
                 alert("Ce salon n'existe pas ou est terminé.");
-                navigate('/mode/blindtest');
+                navigate(basePath);
                 return;
             }
 
             if (data.status === 'finished') {
                 alert("Cette partie est terminée et n'est plus accessible.");
-                navigate('/mode/blindtest');
+                navigate(basePath);
                 return;
             }
 
@@ -43,12 +45,12 @@ export default function MultiplayerLobbyScreen() {
             setIsLoading(false);
 
             if (data.status === 'playing') {
-                navigate(`/mode/blindtest/multi/${matchId}/play`);
+                navigate(`${basePath}/multi/${matchId}/play`);
             }
         };
 
         fetchMatch();
-    }, [matchId, navigate]);
+    }, [matchId, navigate, basePath]);
 
     useEffect(() => {
         if (!matchId) return;
@@ -57,12 +59,12 @@ export default function MultiplayerLobbyScreen() {
             setMatch(updatedMatch);
 
             if (updatedMatch.status === 'playing') {
-                navigate(`/mode/blindtest/multi/${matchId}/play`);
+                navigate(`${basePath}/multi/${matchId}/play`);
             }
         });
 
         return () => unsubscribe();
-    }, [matchId, navigate]);
+    }, [matchId, navigate, basePath]);
 
     const handleCopyLink = () => {
         const inviteLink = window.location.href;
@@ -94,7 +96,7 @@ export default function MultiplayerLobbyScreen() {
 
     const handleStartGame = async () => {
         if (!matchId) return;
-        await startMatch(matchId);
+        await startMatch(matchId, isFill ? 60 : 25);
     };
 
     if (isLoading || !match) {
@@ -113,7 +115,7 @@ export default function MultiplayerLobbyScreen() {
         <div className="bg-background text-foreground relative flex min-h-screen flex-col items-center p-6 pt-24">
             <Button
                 variant="ghost"
-                onClick={() => navigate('/mode/blindtest')}
+                onClick={() => navigate(basePath)}
                 className="font-texte absolute top-6 left-6"
             >
                 <ArrowLeft className="mr-2 h-5 w-5" /> Quitter
@@ -122,7 +124,7 @@ export default function MultiplayerLobbyScreen() {
             <div className="animate-in zoom-in-95 flex w-full max-w-2xl flex-col items-center rounded-3xl border border-white/10 bg-black/40 p-8 shadow-2xl backdrop-blur-md">
                 <Users className="text-secondary mb-4 h-16 w-16 drop-shadow-[0_0_15px_rgba(64,201,255,0.5)]" />
                 <h1 className="font-titre mb-2 text-center text-4xl text-white">
-                    SALON MULTIJOUEUR
+                    {isFill ? 'SALON FILLYRICS' : 'SALON MULTIJOUEUR'}
                 </h1>
                 <p className="font-texte mb-8 tracking-widest text-white/50 uppercase">
                     {playersList.length} Joueur{playersList.length > 1 ? 's' : ''} dans le salon

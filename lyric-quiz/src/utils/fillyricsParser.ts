@@ -3,9 +3,26 @@ import { normalizeWord } from '@/utils/lyricsParser';
 
 export type DifficultyLevel = 'easy' | 'medium' | 'hard';
 
+export const createSeededRng = (seed: string): (() => number) => {
+    let h = 1779033703 ^ seed.length;
+    for (let i = 0; i < seed.length; i++) {
+        h = Math.imul(h ^ seed.charCodeAt(i), 3432918353);
+        h = (h << 13) | (h >>> 19);
+    }
+    let a = h >>> 0;
+    return () => {
+        a = (a + 0x6d2b79f5) >>> 0;
+        let t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+};
+
 export const parseFillyrics = (
     rawLyrics: string,
-    targetWordCount: number = 5
+    targetWordCount: number = 5,
+    rng: () => number = Math.random
 ): ParsedLyricsResult => {
     const cleanRaw = rawLyrics.replace(/\[.*?\]/g, '').replace(/\(.*?\)/g, '');
     const allLines = cleanRaw
@@ -71,7 +88,7 @@ export const parseFillyrics = (
             }
 
             const pool = validStartIndices.length > 0 ? validStartIndices : fallbackStartIndices;
-            const chosenStartIndex = pool[Math.floor(Math.random() * pool.length)];
+            const chosenStartIndex = pool[Math.floor(rng() * pool.length)];
 
             firstHiddenLineIndex = eligibleWords[chosenStartIndex].lineIndex;
             lastHiddenLineIndex = eligibleWords[chosenStartIndex + targetWordCount - 1].lineIndex;

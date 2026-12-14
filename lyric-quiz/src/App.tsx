@@ -14,6 +14,7 @@ import HubScreen from './pages/hub/HubScreen.tsx';
 import FillyricsExhaustedScreen from './pages/fillyrics/FillyricsExhaustedScreen.tsx';
 import BlindTestLobbyScreen from './pages/blindtest/BlindTestLobbyScreen.tsx';
 import BlindTestGameScreen from './pages/blindtest/BlindTestGameScreen.tsx';
+import FillyricsMultiplayerGameScreen from './pages/fillyrics/FillyricsMultiplayerGameScreen.tsx';
 import MultiplayerLobbyScreen from './pages/blindtest/MultiplayerLobbyScreen.tsx';
 import MultiplayerGameScreen from './pages/blindtest/MultiplayerGameScreen.tsx';
 
@@ -48,10 +49,14 @@ function App() {
                 <Route path="/mode/fillyrics" element={<FillyricsLobbyScreen />} />
                 <Route path="/mode/fillyrics/play" element={<FillyricsGameScreen />} />
                 <Route path="/mode/fillyrics/exhausted" element={<FillyricsExhaustedScreen />} />
+                <Route path="/mode/fillyrics/multi/:matchId" element={<MultiplayerLobbyScreen />} />
+                <Route
+                    path="/mode/fillyrics/multi/:matchId/play"
+                    element={<FillyricsMultiplayerGameScreen />}
+                />
 
                 <Route path="/mode/blindtest" element={<BlindTestLobbyScreen />} />
                 <Route path="/mode/blindtest/play" element={<BlindTestGameScreen />} />
-                <Route path="/mode/blindtest/multi/:matchId" element={<MultiplayerLobbyScreen />} />
                 <Route path="/mode/blindtest/multi/:matchId" element={<MultiplayerLobbyScreen />} />
                 <Route
                     path="/mode/blindtest/multi/:matchId/play"

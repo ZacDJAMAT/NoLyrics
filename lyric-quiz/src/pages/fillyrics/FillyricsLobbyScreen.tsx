@@ -1,6 +1,20 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { AlertCircle, ArrowLeft, ChevronDown, ChevronUp, Play, X, Zap } from 'lucide-react';
+import {
+    AlertCircle,
+    ArrowLeft,
+    ChevronDown,
+    ChevronUp,
+    Loader2,
+    Play,
+    Users,
+    X,
+    Zap,
+} from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
+import { supabase } from '@/lib/supabase';
+import { createMatch } from '@/lib/multiplayer';
+import { buildFillyricsOnlinePlaylist } from '@/lib/fillyricsOnline';
 import SharedSearch from '@/components/shared/SharedSearch';
 import ArtistCard from '@/components/shared/ArtistCard';
 import { Artist } from '@/types';
@@ -68,6 +82,39 @@ export default function FillyricsLobbyScreen() {
     const isClassicOverride = searchParams.get('classic') === '1';
     const isZeroFrictionEnabled = featureFlags.fillyricsZeroFriction && !isClassicOverride;
     const [selection, setSelection] = useState<SelectionItem[]>([]);
+    const { user } = useAuth();
+    const [isCreatingMatch, setIsCreatingMatch] = useState(false);
+
+    const handleCreateOnline = async () => {
+        if (!user || selection.length === 0) return;
+        setIsCreatingMatch(true);
+        try {
+            const songs = await buildFillyricsOnlinePlaylist(selection.map((s) => s.data.id));
+            if (songs.length === 0) {
+                alert('Aucune parole disponible pour ces artistes.');
+                return;
+            }
+
+            let hostUsername = 'Joueur Inconnu';
+            try {
+                const { data } = await supabase
+                    .from('profiles')
+                    .select('username')
+                    .eq('id', user.id)
+                    .single();
+                if (data?.username) hostUsername = data.username;
+            } catch (e) {}
+
+            const matchId = await createMatch(user.id, hostUsername, songs, selection, 'fill');
+            if (matchId) navigate(`/mode/fillyrics/multi/${matchId}`);
+            else alert('Erreur lors de la création du match.');
+        } catch (err) {
+            console.error(err);
+            alert('Erreur lors de la création du match.');
+        } finally {
+            setIsCreatingMatch(false);
+        }
+    };
 
     const [isExpanded, setIsExpanded] = useState(false);
     const MAX_ITEMS = 10;
@@ -331,6 +378,22 @@ export default function FillyricsLobbyScreen() {
                                     </motion.span>
                                 </AnimatePresence>
                             </Button>
+                            {user && selection.length > 0 && (
+                                <Button
+                                    onClick={handleCreateOnline}
+                                    disabled={isCreatingMatch}
+                                    className="font-texte bg-secondary text-secondary-foreground hover:bg-secondary/80 relative mt-2 flex h-9 w-full items-center justify-center gap-2 overflow-hidden rounded-full px-4 text-sm shadow-[0_0_10px_rgba(64,201,255,0.3)] transition-all sm:h-10 sm:text-base"
+                                >
+                                    {isCreatingMatch ? (
+                                        <Loader2 className="h-4 w-4 flex-shrink-0 animate-spin" />
+                                    ) : (
+                                        <Users className="h-4 w-4 flex-shrink-0" />
+                                    )}
+                                    <span className="truncate whitespace-nowrap">
+                                        {isCreatingMatch ? 'Préparation...' : 'Jouer en ligne'}
+                                    </span>
+                                </Button>
+                            )}
                         </motion.div>
 
                         <motion.div
