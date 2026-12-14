@@ -336,7 +336,7 @@ export default function FillyricsLobbyScreen() {
                 initial="hidden"
                 animate="visible"
                 variants={containerVariants}
-                className="fixed right-4 bottom-4 z-50 flex w-[calc(100vw-2rem)] max-w-[420px] min-w-[260px] origin-bottom-right flex-col items-end gap-3 sm:right-6 sm:bottom-6 sm:w-[320px] md:w-[360px] lg:w-[28vw] xl:w-[22vw]"
+                className="fixed right-4 bottom-4 z-50 flex w-[calc(100vw-2rem)] max-w-[420px] min-w-[260px] origin-bottom-right flex-col items-end gap-3 sm:right-6 sm:bottom-6 sm:w-[320px] md:w-[360px] lg:w-[28vw]"
             >
                 <motion.div
                     layout
@@ -378,22 +378,6 @@ export default function FillyricsLobbyScreen() {
                                     </motion.span>
                                 </AnimatePresence>
                             </Button>
-                            {user && selection.length > 0 && (
-                                <Button
-                                    onClick={handleCreateOnline}
-                                    disabled={isCreatingMatch}
-                                    className="font-texte bg-secondary text-secondary-foreground hover:bg-secondary/80 relative mt-2 flex h-9 w-full items-center justify-center gap-2 overflow-hidden rounded-full px-4 text-sm shadow-[0_0_10px_rgba(64,201,255,0.3)] transition-all sm:h-10 sm:text-base"
-                                >
-                                    {isCreatingMatch ? (
-                                        <Loader2 className="h-4 w-4 flex-shrink-0 animate-spin" />
-                                    ) : (
-                                        <Users className="h-4 w-4 flex-shrink-0" />
-                                    )}
-                                    <span className="truncate whitespace-nowrap">
-                                        {isCreatingMatch ? 'Préparation...' : 'Jouer en ligne'}
-                                    </span>
-                                </Button>
-                            )}
                         </motion.div>
 
                         <motion.div
@@ -428,6 +412,22 @@ export default function FillyricsLobbyScreen() {
                             </motion.button>
                         </motion.div>
                     </motion.div>
+                    {user && selection.length > 0 && (
+                        <Button
+                            onClick={handleCreateOnline}
+                            disabled={isCreatingMatch}
+                            className="font-texte bg-secondary text-secondary-foreground hover:bg-secondary/80 relative mt-3 flex h-9 w-full items-center justify-center gap-2 overflow-hidden rounded-full px-4 text-sm shadow-[0_0_10px_rgba(64,201,255,0.3)] transition-all sm:h-10 sm:text-base"
+                        >
+                            {isCreatingMatch ? (
+                                <Loader2 className="h-4 w-4 flex-shrink-0 animate-spin" />
+                            ) : (
+                                <Users className="h-4 w-4 flex-shrink-0" />
+                            )}
+                            <span className="truncate whitespace-nowrap">
+                                {isCreatingMatch ? 'Préparation...' : 'Jouer en ligne'}
+                            </span>
+                        </Button>
+                    )}
 
                     <AnimatePresence initial={false}>
                         {isExpanded && (
