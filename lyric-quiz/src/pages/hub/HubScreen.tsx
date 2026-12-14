@@ -19,6 +19,7 @@ export default function HubScreen() {
 
     const handleAllyricsClick = (e: React.MouseEvent) => {
         e.preventDefault();
+        if (alAnimState !== 'idle') return;
         setAlAnimState('typing');
         setTypedText('');
         let currentLength = 0;
@@ -36,6 +37,7 @@ export default function HubScreen() {
 
     const handleFillyricsClick = (e: React.MouseEvent) => {
         e.preventDefault();
+        if (filAnimState !== 'idle') return;
 
         setFilAnimState('impact');
         setTimeout(() => setFilAnimState('fading'), 800);
@@ -44,6 +46,7 @@ export default function HubScreen() {
 
     const handleBlindTestClick = (e: React.MouseEvent) => {
         e.preventDefault();
+        if (btAnimState !== 'idle') return;
         setBtAnimState('ready');
 
         setTimeout(() => setBtAnimState('smash'), 400);

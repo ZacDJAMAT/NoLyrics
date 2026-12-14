@@ -36,7 +36,6 @@ function GameContent({ song }: { song: Song }) {
     const [showProfile, setShowProfile] = useState<boolean>(false);
     const [showHundredPercentModal, setShowHundredPercentModal] = useState<boolean>(false);
     const [hasPromptedHundred, setHasPromptedHundred] = useState<boolean>(false);
-    const [hasSaved, setHasSaved] = useState<boolean>(false);
 
     const [showStatsDashboard, setShowStatsDashboard] = useState<boolean>(false);
 
@@ -86,35 +85,6 @@ function GameContent({ song }: { song: Song }) {
             setHasPromptedHundred(true);
         }
     }, [scorePercentage, foundWordsCount, totalWords, hasPromptedHundred, gameStatus]);
-
-    useEffect(() => {
-        if ((gameStatus === 'won' || gameStatus === 'lost') && !hasSaved) {
-            const finalStatus = scorePercentage >= 100 ? 'won' : 'lost';
-            const missing = foundWordsCount === totalWords ? [] : getMissingWords();
-
-            saveGameResult(
-                user,
-                song,
-                scorePercentage,
-                finalStatus,
-                timeLeft,
-                hasUsedHint,
-                missing
-            );
-            setHasSaved(true);
-        }
-    }, [
-        gameStatus,
-        hasSaved,
-        scorePercentage,
-        timeLeft,
-        hasUsedHint,
-        user,
-        song,
-        foundWordsCount,
-        totalWords,
-        getMissingWords,
-    ]);
 
     const handleUserBack = () => {
         if (gameStatus === 'playing') {
@@ -178,7 +148,6 @@ function GameContent({ song }: { song: Song }) {
         setShowRestartModal(false);
         setHasGivenUp(false);
         setHasPromptedHundred(false);
-        setHasSaved(false);
 
         setShowStatsDashboard(false);
 

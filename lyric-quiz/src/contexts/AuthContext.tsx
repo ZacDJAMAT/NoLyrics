@@ -81,13 +81,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         const {
             data: { subscription },
-        } = supabase.auth.onAuthStateChange(async (event, session) => {
+        } = supabase.auth.onAuthStateChange((event, session) => {
             if (event === 'SIGNED_OUT') {
                 setUser(null);
                 setIsGuest(false);
                 setIsLoading(false);
             } else {
-                await handleSessionChange(session?.user || null);
+                setTimeout(() => handleSessionChange(session?.user || null), 0);
             }
 
             if (session?.user && window.opener) {

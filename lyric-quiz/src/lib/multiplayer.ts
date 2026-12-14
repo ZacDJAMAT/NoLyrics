@@ -1,13 +1,42 @@
 import { supabase } from './supabase';
 import { MultiplayerMatch, PlayerState, Song } from '../types';
 
+const patchPlayer = async (
+    matchId: string,
+    userId: string,
+    patch: Partial<PlayerState>
+): Promise<void> => {
+    const { error } = await supabase.rpc('patch_match_player', {
+        p_match_id: matchId,
+        p_user_id: userId,
+        p_patch: patch,
+    });
+    if (!error) return;
+
+    const { data: match } = await supabase
+        .from('multiplayer_matches')
+        .select('players')
+        .eq('id', matchId)
+        .single();
+    if (!match) return;
+
+    const players = match.players as Record<string, PlayerState>;
+    if (players[userId]) {
+        players[userId] = { ...players[userId], ...patch };
+        await supabase.from('multiplayer_matches').update({ players }).eq('id', matchId);
+    }
+};
+
+export { patchPlayer };
+
 export const createMatch = async (
     hostId: string,
     hostUsername: string,
     playlist: Song[],
-    artistsSelection: any[]
+    artistsSelection: any[],
+    idPrefix: string = 'match'
 ): Promise<string | null> => {
-    const matchId = `match_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    const matchId = `${idPrefix}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
 
     const initialPlayers: Record<string, PlayerState> = {
         [hostId]: {
@@ -58,7 +87,7 @@ export const joinMatch = async (
 
         if (players[userId]) return true;
 
-        players[userId] = {
+        const newPlayer: PlayerState = {
             id: userId,
             username: username,
             score: 0,
@@ -67,6 +96,14 @@ export const joinMatch = async (
             last_answered_round: -1,
         };
 
+        const { error: rpcError } = await supabase.rpc('patch_match_player', {
+            p_match_id: matchId,
+            p_user_id: userId,
+            p_patch: newPlayer,
+        });
+        if (!rpcError) return true;
+
+        players[userId] = newPlayer;
         const { error } = await supabase
             .from('multiplayer_matches')
             .update({ players })
@@ -86,18 +123,7 @@ export const updateMatchScore = async (
     newScore: number
 ): Promise<void> => {
     try {
-        const { data: match } = await supabase
-            .from('multiplayer_matches')
-            .select('players')
-            .eq('id', matchId)
-            .single();
-        if (!match) return;
-
-        const players = match.players as Record<string, PlayerState>;
-        if (players[userId]) {
-            players[userId].score = newScore;
-            await supabase.from('multiplayer_matches').update({ players }).eq('id', matchId);
-        }
+        await patchPlayer(matchId, userId, { score: newScore });
     } catch (err) {
         console.error('Erreur lors de la mise à jour du score :', err);
     }
@@ -105,18 +131,7 @@ export const updateMatchScore = async (
 
 export const abandonMatch = async (matchId: string, userId: string): Promise<void> => {
     try {
-        const { data: match } = await supabase
-            .from('multiplayer_matches')
-            .select('players')
-            .eq('id', matchId)
-            .single();
-        if (!match) return;
-
-        const players = match.players as Record<string, PlayerState>;
-        if (players[userId]) {
-            players[userId].has_abandoned = true;
-            await supabase.from('multiplayer_matches').update({ players }).eq('id', matchId);
-        }
+        await patchPlayer(matchId, userId, { has_abandoned: true });
     } catch (err) {
         console.error("Erreur lors de l'abandon :", err);
     }
@@ -124,6 +139,8 @@ export const abandonMatch = async (matchId: string, userId: string): Promise<voi
 
 export const setPlayerFinished = async (matchId: string, userId: string): Promise<void> => {
     try {
+        await patchPlayer(matchId, userId, { has_finished: true });
+
         const { data: match } = await supabase
             .from('multiplayer_matches')
             .select('players, status')
@@ -132,30 +149,30 @@ export const setPlayerFinished = async (matchId: string, userId: string): Promis
         if (!match) return;
 
         const players = match.players as Record<string, PlayerState>;
-        if (players[userId]) {
-            players[userId].has_finished = true;
-        }
 
         const allPlayersList = Object.values(players);
 
         const activePlayers = allPlayersList.filter((p) => !p.has_abandoned);
         const allFinished = activePlayers.every((p) => p.has_finished);
 
-        const updateData: any = { players };
         if (allFinished && activePlayers.length > 0) {
-            updateData.status = 'finished';
+            await supabase
+                .from('multiplayer_matches')
+                .update({ status: 'finished' })
+                .eq('id', matchId);
         }
-
-        await supabase.from('multiplayer_matches').update(updateData).eq('id', matchId);
     } catch (err) {
         console.error('Erreur setPlayerFinished:', err);
     }
 };
 
-export const startMatch = async (matchId: string): Promise<void> => {
+export const startMatch = async (
+    matchId: string,
+    firstRoundSeconds: number = 25
+): Promise<void> => {
     try {
         const endsAt = new Date();
-        endsAt.setSeconds(endsAt.getSeconds() + 25);
+        endsAt.setSeconds(endsAt.getSeconds() + firstRoundSeconds);
 
         await supabase
             .from('multiplayer_matches')
@@ -246,19 +263,7 @@ export const recordPlayerGuess = async (
     roundIndex: number
 ): Promise<void> => {
     try {
-        const { data: match } = await supabase
-            .from('multiplayer_matches')
-            .select('players')
-            .eq('id', matchId)
-            .single();
-        if (!match) return;
-
-        const players = match.players as Record<string, PlayerState>;
-        if (players[userId]) {
-            players[userId].score = newScore;
-            players[userId].last_answered_round = roundIndex;
-            await supabase.from('multiplayer_matches').update({ players }).eq('id', matchId);
-        }
+        await patchPlayer(matchId, userId, { score: newScore, last_answered_round: roundIndex });
     } catch (err) {
         console.error('Erreur recordPlayerGuess:', err);
     }
