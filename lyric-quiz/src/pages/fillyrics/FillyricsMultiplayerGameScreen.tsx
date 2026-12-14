@@ -94,6 +94,9 @@ export default function FillyricsMultiplayerGameScreen() {
             <div className="bg-background text-foreground relative flex min-h-screen flex-col items-center p-6 pt-24">
                 {extractionButton}
                 <div className="mb-6 flex w-full shrink-0 flex-col items-center">
+                    <p className="font-texte mb-1 text-xs tracking-widest text-white/50 uppercase">
+                        Fin de la manche dans
+                    </p>
                     <div
                         className={`font-titre mb-2 flex items-center gap-4 text-6xl md:text-7xl ${state.timeLeft <= 10 ? 'animate-pulse text-orange-500' : 'text-destructive drop-shadow-[0_0_20px_rgba(255,42,95,0.5)]'}`}
                     >
