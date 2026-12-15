@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useFillyricsPlaylist } from '@/hooks/useFillyricsPlaylist';
 import { Button } from '@/components/ui/button';
@@ -9,80 +9,159 @@ import FillyricsPreview from '@/features/fillyrics/FillyricsPreview';
 import ExtractionModal from '@/components/modals/ExtractionModal';
 import FillyricsGameRound from '@/features/fillyrics/FillyricsGameRound.tsx';
 import FillyricsSummaryScreen from '@/pages/fillyrics/FillyricsSummaryScreen.tsx';
+import FillyricsExhaustedScreen from '@/pages/fillyrics/FillyricsExhaustedScreen.tsx';
+import { SelectionItem } from '@/pages/fillyrics/FillyricsLobbyScreen';
+import {
+    applyRoundResult,
+    CONTRACT_TIME,
+    ContractState,
+    createContractState,
+    getDifficulty,
+} from '@/features/fillyrics/contracts';
+import { useAuth } from '@/contexts/AuthContext';
+import { saveFillyricsSession } from '@/lib/history';
+import { Song } from '@/types';
+
+type Phase = 'mixing' | 'preview' | 'playing' | 'exhausted' | 'summary';
+
+interface RoundStats {
+    foundWords: number;
+    totalWords: number;
+    speedBonus: number;
+    timeLeftRound: number;
+}
+
+interface RoundResult {
+    song: Song;
+    won: boolean;
+    points: number;
+    stats: RoundStats;
+}
+
+interface RoundSetup {
+    difficulty: { targetWordCount: number; thresholdPercent: number };
+    contractTime: number;
+}
+
+const CHOICE_TIME = 30;
+const ADVANCE_DELAY_MS = 500;
 
 export default function FillyricsGameScreen() {
     const location = useLocation();
     const navigate = useNavigate();
-    const selection = location.state?.selection;
+    const selection: unknown = location.state?.selection;
+    const isValidSelection = Array.isArray(selection);
+    const [runKey, setRunKey] = useState(0);
 
-    const [phase, setPhase] = useState<'mixing' | 'preview' | 'playing' | 'summary'>('mixing');
-    const [contracts, setContracts] = useState<number[]>([30, 30, 30, 30, 30]);
+    useEffect(() => {
+        if (!isValidSelection) navigate('/mode/fillyrics', { replace: true });
+    }, [isValidSelection, navigate]);
+
+    if (!isValidSelection) return null;
+
+    return (
+        <FillyricsSoloRun
+            key={runKey}
+            selection={selection as SelectionItem[]}
+            onReplay={() => setRunKey((k) => k + 1)}
+        />
+    );
+}
+
+function FillyricsSoloRun({
+    selection,
+    onReplay,
+}: {
+    selection: SelectionItem[];
+    onReplay: () => void;
+}) {
+    const navigate = useNavigate();
+    const { user } = useAuth();
+
+    const [phase, setPhase] = useState<Phase>('mixing');
+    const [contractState, setContractState] = useState<ContractState>(createContractState);
+    const [roundSetup, setRoundSetup] = useState<RoundSetup>(() => ({
+        difficulty: getDifficulty(0),
+        contractTime: CONTRACT_TIME,
+    }));
     const [playedRoundsCount, setPlayedRoundsCount] = useState(0);
-    const [choiceCountdown, setChoiceCountdown] = useState(30);
+    const [choiceCountdown, setChoiceCountdown] = useState(CHOICE_TIME);
     const [showExtractionModal, setShowExtractionModal] = useState(false);
-    const [roundResults, setRoundResults] = useState<any[]>([]);
+    const [roundResults, setRoundResults] = useState<RoundResult[]>([]);
+    const [sessionId] = useState(() => crypto.randomUUID());
 
-    const [reloadKey] = useState(0);
-    const {
-        playlist,
-        currentSong,
-        nextSong,
-        currentRoundIndex,
-        nextRound,
-        isMixing,
-        mixError,
-        loadMore,
-        isFetchingMore,
-        isCatalogExhausted,
-        pivotAlgorithm,
-        defibrillatorAlgorithm,
-    } = useFillyricsPlaylist(selection || [], reloadKey);
+    const { currentSong, nextSong, status, error, hasNext, isLoadingNext, advance } =
+        useFillyricsPlaylist(selection);
 
     const audioRef = useRef<HTMLAudioElement>(null);
-    const consecutiveZeroWordsRef = useRef(0);
-    const consecutiveLossesRef = useRef(0);
-    const consecutivePerfectsRef = useRef(0);
     const canScrollRef = useRef(true);
-
-    const sessionId = useMemo(() => crypto.randomUUID(), []);
-
-    useEffect(() => {
-        const remainingTracks = playlist.length - currentRoundIndex;
-        if (remainingTracks <= 4 && !isFetchingMore && !isCatalogExhausted) {
-            loadMore();
-        }
-    }, [currentRoundIndex, playlist.length, isFetchingMore, isCatalogExhausted, loadMore]);
+    const contractStateRef = useRef(contractState);
+    const advanceTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const sessionSavedRef = useRef(false);
 
     useEffect(() => {
-        if (phase === 'mixing' && !isMixing && playlist.length > 0) {
-            setPhase('preview');
-        }
-    }, [isMixing, playlist.length, phase]);
+        if (sessionSavedRef.current || !user || selection.length === 0) return;
+        sessionSavedRef.current = true;
+        saveFillyricsSession(user, sessionId, selection);
+    }, [user, sessionId, selection]);
 
     useEffect(() => {
-        if ((phase === 'preview' || phase === 'playing') && !currentSong && !isMixing) {
-            if (isCatalogExhausted && !isFetchingMore) {
-                navigate('/mode/fillyrics/exhausted');
-            } else if (!isCatalogExhausted && !isFetchingMore) {
-                loadMore();
-            }
+        return () => {
+            if (advanceTimeoutRef.current) clearTimeout(advanceTimeoutRef.current);
+        };
+    }, []);
+
+    useEffect(() => {
+        if (phase === 'mixing' && currentSong) setPhase('preview');
+    }, [phase, currentSong]);
+
+    useEffect(() => {
+        if (
+            (phase === 'mixing' || phase === 'preview' || phase === 'playing') &&
+            !currentSong &&
+            status === 'exhausted'
+        ) {
+            setPhase('exhausted');
         }
-    }, [phase, currentSong, isMixing, isCatalogExhausted, isFetchingMore, loadMore, navigate]);
+    }, [phase, currentSong, status]);
+
+    useEffect(() => {
+        if (status === 'error') {
+            navigate('/mode/fillyrics', {
+                state: { error: error || 'Erreur lors de la préparation du mix.' },
+                replace: true,
+            });
+        }
+    }, [status, error, navigate]);
+
+    const handlePlay = useCallback(() => {
+        if (audioRef.current) audioRef.current.pause();
+        const state = contractStateRef.current;
+        setRoundSetup({
+            difficulty: getDifficulty(state.level),
+            contractTime: state.contracts[0] ?? CONTRACT_TIME,
+        });
+        setPhase('playing');
+    }, []);
 
     useEffect(() => {
         if (phase === 'preview' && currentSong && !showExtractionModal) {
             if (choiceCountdown > 0) {
                 const timer = setTimeout(() => setChoiceCountdown((prev) => prev - 1), 1000);
                 return () => clearTimeout(timer);
-            } else if (choiceCountdown === 0) {
-                handlePlay();
             }
+            handlePlay();
         }
-    }, [choiceCountdown, phase, showExtractionModal, currentSong]);
+    }, [choiceCountdown, phase, showExtractionModal, currentSong, handlePlay]);
+
+    const triggerNext = useCallback(() => {
+        if (phase !== 'preview' || showExtractionModal || !hasNext) return;
+        advance();
+    }, [phase, showExtractionModal, hasNext, advance]);
 
     useEffect(() => {
         const handleWheel = (e: WheelEvent) => {
-            if (phase !== 'preview' || isMixing || !currentSong || showExtractionModal) return;
+            if (phase !== 'preview' || !currentSong || showExtractionModal) return;
             if (e.deltaY > 50 && canScrollRef.current) {
                 canScrollRef.current = false;
                 triggerNext();
@@ -91,112 +170,47 @@ export default function FillyricsGameScreen() {
         };
         window.addEventListener('wheel', handleWheel);
         return () => window.removeEventListener('wheel', handleWheel);
-    }, [phase, isMixing, currentSong, showExtractionModal]);
+    }, [phase, currentSong, showExtractionModal, triggerNext]);
 
-    useEffect(() => {
-        if (mixError) {
-            navigate('/mode/fillyrics', { state: { error: mixError }, replace: true });
-        }
-    }, [mixError, navigate]);
-
-    const handlePlay = useCallback(() => {
-        if (audioRef.current) audioRef.current.pause();
-        setPhase('playing');
-    }, []);
+    const scheduleAdvance = useCallback(
+        (delay: number) => {
+            if (advanceTimeoutRef.current) clearTimeout(advanceTimeoutRef.current);
+            advanceTimeoutRef.current = setTimeout(() => {
+                advanceTimeoutRef.current = null;
+                advance();
+                setChoiceCountdown(CHOICE_TIME);
+                setPhase('preview');
+            }, delay);
+        },
+        [advance]
+    );
 
     const handleSkipRound = useCallback(() => {
-        nextRound();
-        setChoiceCountdown(30);
-        setPhase('preview');
-    }, [nextRound]);
-
-    const triggerNext = useCallback(() => {
-        if (phase !== 'preview' || showExtractionModal) return;
-        if (currentRoundIndex < playlist.length - 1) {
-            nextRound();
-        } else if (isCatalogExhausted) {
-            navigate('/mode/fillyrics/exhausted');
-        } else {
-            if (!isFetchingMore) loadMore();
-        }
-    }, [
-        phase,
-        currentRoundIndex,
-        playlist.length,
-        nextRound,
-        isCatalogExhausted,
-        isFetchingMore,
-        loadMore,
-        navigate,
-        showExtractionModal,
-    ]);
+        scheduleAdvance(0);
+    }, [scheduleAdvance]);
 
     const handleRoundEnd = useCallback(
-        (won: boolean, points: number, stats: any) => {
-            if (!won && stats?.foundWords === 0) consecutiveZeroWordsRef.current += 1;
-            else consecutiveZeroWordsRef.current = 0;
-
-            if (consecutiveZeroWordsRef.current === 2) {
-                pivotAlgorithm(currentRoundIndex);
-                consecutiveZeroWordsRef.current = 0;
-            }
-
-            if (!won) consecutiveLossesRef.current += 1;
-            else consecutiveLossesRef.current = 0;
-
-            if (consecutiveLossesRef.current === 2 && contracts.length > 1) {
-                defibrillatorAlgorithm(currentRoundIndex);
-                consecutiveLossesRef.current = 0;
-            }
-
-            setPlayedRoundsCount((prev) => prev + 1);
-            setRoundResults((prev) => [
-                ...prev,
-                { song: playlist[currentRoundIndex], won, points, stats },
-            ]);
-
-            const advanceOrExhaust = () => {
-                nextRound();
-                setChoiceCountdown(30);
-                setPhase('preview');
-            };
-
-            setContracts((prev) => {
-                const newContracts = [...prev];
-                const isPerfect = stats.foundWords === stats.totalWords && stats.totalWords > 0;
-
-                if (!won) {
-                    newContracts.shift();
-                    consecutivePerfectsRef.current = 0;
-                } else {
-                    newContracts[0] = 30;
-                    if (isPerfect) {
-                        consecutivePerfectsRef.current += 1;
-                        if (consecutivePerfectsRef.current >= 3) {
-                            if (newContracts.length < 5) newContracts.push(30);
-                            consecutivePerfectsRef.current = 0;
-                        }
-                    } else {
-                        consecutivePerfectsRef.current = 0;
-                    }
-                }
-
-                if (newContracts.length <= 0) {
-                    setPhase('summary');
-                } else {
-                    setTimeout(advanceOrExhaust, 500);
-                }
-                return newContracts;
+        (won: boolean, points: number, stats: RoundStats) => {
+            const { state: nextState } = applyRoundResult(contractStateRef.current, {
+                won,
+                foundWords: stats.foundWords,
+                totalWords: stats.totalWords,
+                thresholdPercent: roundSetup.difficulty.thresholdPercent,
             });
+            contractStateRef.current = nextState;
+            setContractState(nextState);
+            setPlayedRoundsCount((prev) => prev + 1);
+            if (currentSong) {
+                setRoundResults((prev) => [...prev, { song: currentSong, won, points, stats }]);
+            }
+
+            if (nextState.contracts.length === 0) {
+                setPhase('summary');
+                return;
+            }
+            scheduleAdvance(ADVANCE_DELAY_MS);
         },
-        [
-            nextRound,
-            currentRoundIndex,
-            playlist,
-            contracts.length,
-            defibrillatorAlgorithm,
-            pivotAlgorithm,
-        ]
+        [roundSetup, currentSong, scheduleAdvance]
     );
 
     return (
@@ -219,6 +233,7 @@ export default function FillyricsGameScreen() {
                 onClose={() => setShowExtractionModal(false)}
                 onConfirm={() => {
                     setShowExtractionModal(false);
+                    if (advanceTimeoutRef.current) clearTimeout(advanceTimeoutRef.current);
                     setPhase('summary');
                 }}
             />
@@ -237,14 +252,15 @@ export default function FillyricsGameScreen() {
             {phase === 'preview' && currentSong && (
                 <FillyricsPreview
                     currentSong={currentSong}
-                    contracts={contracts}
+                    contracts={contractState.contracts}
                     choiceCountdown={choiceCountdown}
                     audioRef={audioRef}
-                    isFetchingMore={isFetchingMore}
-                    isLastRound={currentRoundIndex === playlist.length - 1}
+                    isFetchingMore={isLoadingNext}
+                    isLastRound={!hasNext}
                     isExtractionModalOpen={showExtractionModal}
                     onTriggerNext={triggerNext}
                     onPlay={handlePlay}
+                    canSkip={hasNext}
                 />
             )}
 
@@ -255,16 +271,22 @@ export default function FillyricsGameScreen() {
                     song={currentSong}
                     nextSong={nextSong}
                     roundIndex={playedRoundsCount}
-                    currentContractTime={contracts[0]}
+                    currentContractTime={roundSetup.contractTime}
+                    difficulty={roundSetup.difficulty}
+                    isContractDamaged={roundSetup.contractTime < CONTRACT_TIME}
                     onRoundEnd={handleRoundEnd}
                     onSkip={handleSkipRound}
                 />
             )}
 
+            {phase === 'exhausted' && (
+                <FillyricsExhaustedScreen onContinue={() => setPhase('summary')} />
+            )}
+
             {phase === 'summary' && (
                 <FillyricsSummaryScreen
                     results={roundResults}
-                    onReplay={() => window.location.reload()}
+                    onReplay={onReplay}
                     onQuit={() => navigate('/mode/fillyrics')}
                 />
             )}

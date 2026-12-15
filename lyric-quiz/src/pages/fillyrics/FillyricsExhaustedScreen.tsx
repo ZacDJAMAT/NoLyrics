@@ -1,11 +1,12 @@
-import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
-import { AlertTriangle, Home, ShieldCheck, Terminal } from 'lucide-react';
+import { AlertTriangle, ClipboardList, ShieldCheck, Terminal } from 'lucide-react';
 
-export default function FillyricsExhaustedScreen() {
-    const navigate = useNavigate();
+interface FillyricsExhaustedScreenProps {
+    onContinue: () => void;
+}
 
+export default function FillyricsExhaustedScreen({ onContinue }: FillyricsExhaustedScreenProps) {
     const fallingLines = Array.from({ length: 30 }).map((_, i) => ({
         id: i,
         left: `${Math.random() * 100}%`,
@@ -55,9 +56,9 @@ export default function FillyricsExhaustedScreen() {
                 </motion.div>
 
                 <h1 className="font-titre mb-2 text-5xl text-white drop-shadow-lg md:text-6xl">
-                    ERREUR{' '}
+                    ZONE{' '}
                     <span className="text-[#4ade80] drop-shadow-[0_0_15px_rgba(74,222,128,0.6)]">
-                        404
+                        NETTOYÉE
                     </span>
                 </h1>
 
@@ -87,11 +88,11 @@ export default function FillyricsExhaustedScreen() {
 
                 <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
                     <Button
-                        onClick={() => navigate('/')}
+                        onClick={onContinue}
                         className="font-titre flex h-14 items-center justify-center gap-3 rounded-full border border-[#4ade80]/50 bg-[#4ade80] px-10 text-lg text-black shadow-[0_0_20px_rgba(74,222,128,0.4)] transition-all hover:bg-[#4ade80]/80"
                     >
-                        <Home className="h-5 w-5" />
-                        RETOURNER À LA BASE
+                        <ClipboardList className="h-5 w-5" />
+                        VOIR LE DÉBRIEFING
                     </Button>
                 </motion.div>
             </motion.div>

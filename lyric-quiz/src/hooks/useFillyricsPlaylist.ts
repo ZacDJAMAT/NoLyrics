@@ -1,15 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { User } from '@supabase/supabase-js';
 import { SelectionItem } from '@/pages/fillyrics/FillyricsLobbyScreen';
 import { Song } from '@/types';
-import {
-    fetchLyrics,
-    getArtistTopTracks,
-    getSongById,
-    getTopArtists,
-    searchArtists,
-} from '@/utils/api';
+import { fetchLyrics, getArtistTopTracks, getTopArtists, searchArtists } from '@/utils/api';
 import { useAuth } from '@/contexts/AuthContext';
-import { getEasyWinSongId, getSmartArtists } from '@/lib/history';
+import { getSmartArtists } from '@/lib/history';
+
+export type FillyricsPlaylistStatus = 'mixing' | 'ready' | 'loading' | 'exhausted' | 'error';
+
+const BUFFER_TARGET = 5;
+const MAX_PARALLEL_FETCHES = 3;
+const EXPLORATION_EVERY = 5;
+const MIN_LYRICS_LENGTH = 50;
+const FALLBACK_ARTIST_IDS = ['4050205', '1188', '1063640'];
+const NO_LYRICS_ERROR =
+    'Impossible de générer le mix : aucune des musiques ne possède de paroles valides.';
 
 const shuffleArray = <T>(array: T[]): T[] => {
     const shuffled = [...array];
@@ -20,320 +25,260 @@ const shuffleArray = <T>(array: T[]): T[] => {
     return shuffled;
 };
 
-export const useFillyricsPlaylist = (initialSelection: SelectionItem[], reloadKey: number) => {
+const normalize = (value: string) =>
+    value
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[̀-ͯ]/g, '')
+        .replace(/[^a-z0-9]+/g, ' ')
+        .trim();
+
+const cleanTitle = (title: string) =>
+    title.replace(/\([^)]*\)|\[[^\]]*\]/g, '').replace(/\s-\s.*(live|remaster).*$/i, '');
+
+const songKey = (song: Song) =>
+    `${normalize(song.artist.name)}|${normalize(cleanTitle(song.title))}`;
+
+const dedupe = (songs: Song[]): Song[] => {
+    const ids = new Set<string>();
+    const keys = new Set<string>();
+    return songs.filter((song) => {
+        const id = String(song.id);
+        const key = songKey(song);
+        if (ids.has(id) || keys.has(key)) return false;
+        ids.add(id);
+        keys.add(key);
+        return true;
+    });
+};
+
+const roundRobin = (groups: Song[][]): Song[] => {
+    const queues = groups.map((group) => shuffleArray(group)).filter((q) => q.length > 0);
+    const result: Song[] = [];
+    let i = 0;
+    while (queues.some((q) => i < q.length)) {
+        for (const q of queues) {
+            if (i < q.length) result.push(q[i]);
+        }
+        i++;
+    }
+    return result;
+};
+
+const settledTracks = async (ids: (string | number)[], limit: number): Promise<Song[][]> => {
+    const settled = await Promise.allSettled(ids.map((id) => getArtistTopTracks(id, limit)));
+    return settled.map((r) => (r.status === 'fulfilled' ? r.value : []));
+};
+
+const buildForYouGroups = async (user: User | null): Promise<Song[][]> => {
+    try {
+        const smartArtistNames = await getSmartArtists(user);
+        if (smartArtistNames.length > 0) {
+            const settled = await Promise.allSettled(
+                smartArtistNames.slice(0, 4).map(async (name) => {
+                    const searchResult = await searchArtists(name, 1, 1);
+                    if (searchResult.results.length === 0) return [];
+                    return getArtistTopTracks(searchResult.results[0].id, 100);
+                })
+            );
+            const groups = settled.map((r) => (r.status === 'fulfilled' ? r.value : []));
+            if (groups.some((g) => g.length > 0)) return groups;
+        }
+    } catch (err) {
+        console.error('Erreur récupération artistes recommandés :', err);
+    }
+
+    try {
+        const trendingArtists = await getTopArtists(10);
+        if (trendingArtists.length > 0) {
+            const [top3, rest] = await Promise.all([
+                settledTracks(
+                    trendingArtists.slice(0, 3).map((a) => a.id),
+                    1
+                ),
+                settledTracks(
+                    trendingArtists.slice(3, 8).map((a) => a.id),
+                    5
+                ),
+            ]);
+            const groups = [...top3, ...rest];
+            if (groups.some((g) => g.length > 0)) return groups;
+        }
+    } catch (err) {
+        console.error('Erreur récupération tendances :', err);
+    }
+
+    return settledTracks(FALLBACK_ARTIST_IDS, 5);
+};
+
+const buildExplorationTracks = async (): Promise<Song[]> => {
+    try {
+        const trendingArtists = await getTopArtists(20);
+        const explorationIds = shuffleArray(trendingArtists)
+            .slice(0, 3)
+            .map((a) => a.id);
+        const groups = await settledTracks(explorationIds, 10);
+        return shuffleArray(groups.flat());
+    } catch (err) {
+        console.error('Erreur pool exploration', err);
+        return [];
+    }
+};
+
+const mergeExploration = (main: Song[], exploration: Song[]): Song[] => {
+    const result: Song[] = [];
+    let mainIndex = 0;
+    let exploreIndex = 0;
+    while (mainIndex < main.length || exploreIndex < exploration.length) {
+        const isExplorationSlot = (result.length + 1) % EXPLORATION_EVERY === 0;
+        if ((isExplorationSlot || mainIndex >= main.length) && exploreIndex < exploration.length) {
+            result.push(exploration[exploreIndex++]);
+        } else {
+            result.push(main[mainIndex++]);
+        }
+    }
+    return result;
+};
+
+const buildCandidates = async (selection: SelectionItem[], user: User | null) => {
+    const artists = selection.filter((item) => item.type === 'artist');
+
+    if (artists.length > 0) {
+        const groups = await settledTracks(
+            artists.map((a) => a.data.id),
+            100
+        );
+        return dedupe(roundRobin(groups));
+    }
+
+    const [groups, exploration] = await Promise.all([
+        buildForYouGroups(user),
+        buildExplorationTracks(),
+    ]);
+    return dedupe(mergeExploration(roundRobin(groups), exploration));
+};
+
+export const useFillyricsPlaylist = (selection: SelectionItem[]) => {
     const { user } = useAuth();
-    const [playlist, setPlaylist] = useState<Song[]>([]);
-    const [currentRoundIndex, setCurrentRoundIndex] = useState(0);
+    const [ready, setReady] = useState<Song[]>([]);
     const [isMixing, setIsMixing] = useState(true);
+    const [inflight, setInflight] = useState(0);
+    const [candidatesLeft, setCandidatesLeft] = useState(0);
+    const [hasEverBeenReady, setHasEverBeenReady] = useState(false);
     const [mixError, setMixError] = useState<string | null>(null);
 
-    const [isFetchingMore, setIsFetchingMore] = useState(false);
-    const [isCatalogExhausted, setIsCatalogExhausted] = useState(false);
-
-    const candidatePool = useRef<Song[]>([]);
-
-    const explorationPool = useRef<Song[]>([]);
-
-    const loadedSongIds = useRef<Set<string | number>>(new Set());
-
-    const recentArtistIds = useRef<string[]>([]);
-
-    const allTimeArtistCounts = useRef<Record<string, number>>({});
-
-    const calculateCandidateScore = useCallback((candidate: Song) => {
-        const artistId = candidate.artist.id.toString();
-        let score = Math.random();
-
-        const playCount = recentArtistIds.current.filter((id) => id === artistId).length;
-
-        score -= 0.4 * playCount;
-
-        return score;
-    }, []);
-
-    const fetchNextBatch = useCallback(async (count: number = 10) => {
-        const newTracks: Song[] = [];
-
-        while (
-            newTracks.length < count &&
-            (candidatePool.current.length > 0 || explorationPool.current.length > 0)
-        ) {
-            const totalFetched = loadedSongIds.current.size + newTracks.length;
-            const isExplorationSlot = (totalFetched + 1) % 5 === 0;
-
-            let activePool = candidatePool;
-            if (isExplorationSlot && explorationPool.current.length > 0) {
-                activePool = explorationPool;
-                console.log('🌍 [Queue Manager] Slot 20% activé : Exploration !');
-            } else if (candidatePool.current.length === 0) {
-                activePool = explorationPool;
-            }
-
-            const candidatesToScore = activePool.current.slice(0, 15);
-
-            const totalSelected = loadedSongIds.current.size + newTracks.length;
-
-            const maxAllowed = Math.max(2, Math.ceil((totalSelected + 1) * 0.3));
-
-            const validCandidates = candidatesToScore.filter((c) => {
-                const count = allTimeArtistCounts.current[c.artist.id.toString()] || 0;
-                return count < maxAllowed;
-            });
-
-            const finalCandidates =
-                validCandidates.length > 0 ? validCandidates : candidatesToScore;
-
-            finalCandidates.sort((a, b) => {
-                return calculateCandidateScore(b) - calculateCandidateScore(a);
-            });
-
-            const bestCandidate = finalCandidates[0];
-
-            const indexToRemove = activePool.current.findIndex((c) => c.id === bestCandidate.id);
-            if (indexToRemove !== -1) {
-                activePool.current.splice(indexToRemove, 1);
-            }
-
-            if (loadedSongIds.current.has(bestCandidate.id)) continue;
-
-            console.log(`🏆 [Sélectionné] ${bestCandidate.artist.name} - ${bestCandidate.title}`);
-
-            try {
-                const rawLyrics = await fetchLyrics(bestCandidate.artist.name, bestCandidate.title);
-                if (rawLyrics && rawLyrics.trim().length > 50) {
-                    const songWithLyrics: Song = {
-                        ...bestCandidate,
-                        cachedLyrics: rawLyrics,
-                    };
-
-                    newTracks.push(songWithLyrics);
-                    loadedSongIds.current.add(bestCandidate.id);
-
-                    const artistIdStr = bestCandidate.artist.id.toString();
-
-                    allTimeArtistCounts.current[artistIdStr] =
-                        (allTimeArtistCounts.current[artistIdStr] || 0) + 1;
-
-                    recentArtistIds.current.push(artistIdStr);
-
-                    if (recentArtistIds.current.length > 10) {
-                        recentArtistIds.current.shift();
-                    }
-                }
-            } catch (err) {}
-        }
-
-        if (candidatePool.current.length === 0 && explorationPool.current.length === 0) {
-            setIsCatalogExhausted(true);
-        }
-
-        return newTracks;
-    }, []);
+    const candidatesRef = useRef<Song[]>([]);
+    const readyCountRef = useRef(0);
+    const inflightRef = useRef(0);
+    const pumpingRef = useRef(false);
+    const generationRef = useRef(0);
+    const userRef = useRef(user);
+    const selectionRef = useRef(selection);
 
     useEffect(() => {
-        let ignore = false;
+        userRef.current = user;
+        selectionRef.current = selection;
+    });
 
-        const initPlaylist = async () => {
-            setIsMixing(true);
-            setMixError(null);
-            setCurrentRoundIndex(0);
-            setIsCatalogExhausted(false);
-            candidatePool.current = [];
-            loadedSongIds.current.clear();
-            recentArtistIds.current = [];
-            allTimeArtistCounts.current = {};
+    const syncCounters = useCallback(() => {
+        setInflight(inflightRef.current);
+        setCandidatesLeft(candidatesRef.current.length);
+    }, []);
 
-            try {
-                const artists = initialSelection.filter((item) => item.type === 'artist');
+    const pump = useCallback(() => {
+        if (pumpingRef.current) return;
+        pumpingRef.current = true;
+        const generation = generationRef.current;
 
-                let allTracks: Song[] = [];
+        while (
+            candidatesRef.current.length > 0 &&
+            inflightRef.current < MAX_PARALLEL_FETCHES &&
+            readyCountRef.current + inflightRef.current < BUFFER_TARGET
+        ) {
+            const candidate = candidatesRef.current.shift() as Song;
+            inflightRef.current += 1;
 
-                if (artists.length > 0) {
-                    const artistIdsToFetch = artists.map((a) => a.data.id);
-                    const tracksArrays = await Promise.all(
-                        artistIdsToFetch.map((id) => getArtistTopTracks(id, 100))
-                    );
-                    allTracks = tracksArrays.flat();
-
-                    candidatePool.current = shuffleArray(allTracks);
-                } else {
-                    const smartArtistNames = await getSmartArtists(user);
-
-                    if (smartArtistNames.length > 0) {
-                        const topNames = smartArtistNames.slice(0, 4);
-                        const smartTracksArrays = await Promise.all(
-                            topNames.map(async (name) => {
-                                const searchResult = await searchArtists(name, 1, 1);
-                                if (searchResult.results.length > 0) {
-                                    return await getArtistTopTracks(
-                                        searchResult.results[0].id,
-                                        100
-                                    );
-                                }
-                                return [];
-                            })
-                        );
-                        allTracks = smartTracksArrays.flat();
-
-                        candidatePool.current = shuffleArray(allTracks);
-                    } else {
-                        try {
-                            const trendingArtists = await getTopArtists(10);
-                            if (trendingArtists.length > 0) {
-                                const top3 = trendingArtists.slice(0, 3);
-                                const rest = trendingArtists.slice(3, 8);
-
-                                const [top3Arrays, restArrays] = await Promise.all([
-                                    Promise.all(
-                                        top3.map((artist) => getArtistTopTracks(artist.id, 1))
-                                    ),
-                                    Promise.all(
-                                        rest.map((artist) => getArtistTopTracks(artist.id, 5))
-                                    ),
-                                ]);
-
-                                allTracks = [
-                                    ...allTracks,
-                                    ...top3Arrays.flat(),
-                                    ...restArrays.flat(),
-                                ];
-                            }
-                        } catch (err) {
-                            console.error('Erreur récupération tendances :', err);
-                        }
-
-                        if (allTracks.length === 0) {
-                            const fallbackIds = ['4050205', '1188', '1063640'];
-                            const fallbackArrays = await Promise.all(
-                                fallbackIds.map((id) => getArtistTopTracks(id, 5))
-                            );
-                            allTracks = fallbackArrays.flat();
-                        }
-
-                        const top3Tracks = allTracks.slice(0, 3);
-                        const remainingTracks = shuffleArray(allTracks.slice(3));
-                        candidatePool.current = [...top3Tracks, ...remainingTracks];
+            fetchLyrics(candidate.artist.name, candidate.title)
+                .catch(() => null)
+                .then((rawLyrics) => {
+                    if (generation !== generationRef.current) return;
+                    inflightRef.current -= 1;
+                    if (rawLyrics && rawLyrics.trim().length >= MIN_LYRICS_LENGTH) {
+                        readyCountRef.current += 1;
+                        setReady((prev) => [...prev, { ...candidate, cachedLyrics: rawLyrics }]);
+                        setHasEverBeenReady(true);
                     }
+                    syncCounters();
+                    pump();
+                });
+        }
 
-                    try {
-                        const trendingArtists = await getTopArtists(20);
-                        const explorationIds = trendingArtists
-                            .sort(() => 0.5 - Math.random())
-                            .slice(0, 3)
-                            .map((a) => a.id);
+        pumpingRef.current = false;
+        syncCounters();
+    }, [syncCounters]);
 
-                        const exploreArrays = await Promise.all(
-                            explorationIds.map((id) => getArtistTopTracks(id, 10))
-                        );
-                        explorationPool.current = shuffleArray(exploreArrays.flat());
-                    } catch (e) {
-                        console.error('Erreur pool exploration', e);
-                    }
-                }
+    const selectionKey = selection.map((s) => s.id).join(',');
 
-                if (ignore) return;
+    useEffect(() => {
+        generationRef.current += 1;
+        const generation = generationRef.current;
 
-                const initialTracks = await fetchNextBatch(10);
+        candidatesRef.current = [];
+        readyCountRef.current = 0;
+        inflightRef.current = 0;
+        pumpingRef.current = false;
+        setReady([]);
+        setIsMixing(true);
+        setHasEverBeenReady(false);
+        setMixError(null);
+        syncCounters();
 
-                if (ignore) return;
-
-                if (initialTracks.length === 0) {
-                    throw new Error(
-                        'Impossible de générer le mix : aucune des musiques ne possède de paroles valides.'
-                    );
-                }
-
-                setPlaylist(initialTracks);
-            } catch (err: any) {
-                if (!ignore) setMixError(err.message || 'Erreur lors de la préparation du mix.');
-            } finally {
-                if (!ignore) setIsMixing(false);
-            }
-        };
-
-        initPlaylist();
+        buildCandidates(selectionRef.current, userRef.current)
+            .then((candidates) => {
+                if (generation !== generationRef.current) return;
+                candidatesRef.current = candidates;
+                setIsMixing(false);
+                pump();
+            })
+            .catch((err: unknown) => {
+                if (generation !== generationRef.current) return;
+                setMixError(
+                    err instanceof Error ? err.message : 'Erreur lors de la préparation du mix.'
+                );
+                setIsMixing(false);
+            });
 
         return () => {
-            ignore = true;
+            generationRef.current += 1;
         };
-    }, [initialSelection, reloadKey, fetchNextBatch]);
+    }, [selectionKey, pump, syncCounters]);
 
-    const loadMore = useCallback(async () => {
-        if (isFetchingMore || isCatalogExhausted || isMixing) return;
+    const advance = useCallback(() => {
+        if (readyCountRef.current === 0) return;
+        readyCountRef.current -= 1;
+        setReady((prev) => prev.slice(1));
+        pump();
+    }, [pump]);
 
-        setIsFetchingMore(true);
-        const moreTracks = await fetchNextBatch(10);
+    const isDrained = !isMixing && candidatesLeft === 0 && inflight === 0 && ready.length === 0;
 
-        if (moreTracks.length > 0) {
-            setPlaylist((prev) => [...prev, ...moreTracks]);
-        }
-        setIsFetchingMore(false);
-    }, [isFetchingMore, isCatalogExhausted, isMixing, fetchNextBatch]);
-
-    const nextRound = useCallback(() => {
-        setCurrentRoundIndex((prev) => prev + 1);
-    }, []);
-
-    const pivotAlgorithm = useCallback(async (currentIndex: number) => {
-        console.log('🚨 [PIVOT 180°] Hard Skips détectés ! On purge le buffer !');
-
-        setIsFetchingMore(true);
-        setPlaylist((prev) => prev.slice(0, currentIndex + 1));
-
-        const SECURE_ARTISTS = ['215920', '4201083', '11800'];
-        const secureArrays = await Promise.all(
-            SECURE_ARTISTS.map((id) => getArtistTopTracks(id, 5))
-        );
-        candidatePool.current = [...shuffleArray(secureArrays.flat()), ...candidatePool.current];
-
-        setIsCatalogExhausted(false);
-        setIsFetchingMore(false);
-    }, []);
-
-    const defibrillatorAlgorithm = useCallback(
-        async (currentIndex: number) => {
-            console.log(
-                "⚡ [DÉFIBRILLATEUR] Joueur en détresse ! Injection d'une victoire garantie !"
-            );
-
-            setIsFetchingMore(true);
-            setPlaylist((prev) => prev.slice(0, currentIndex + 1));
-
-            let newTracks: Song[] = [];
-
-            const easySongId = await getEasyWinSongId(user);
-
-            if (easySongId) {
-                const song = await getSongById(easySongId);
-                if (song) newTracks.push(song);
-            }
-
-            if (newTracks.length === 0) {
-                const fallbackTracks = await getArtistTopTracks('1063640', 1);
-                newTracks = fallbackTracks;
-            }
-
-            candidatePool.current = [...newTracks, ...candidatePool.current];
-            setIsCatalogExhausted(false);
-            setIsFetchingMore(false);
-        },
-        [user]
-    );
+    let status: FillyricsPlaylistStatus;
+    let error: string | null = mixError;
+    if (mixError) status = 'error';
+    else if (isMixing) status = 'mixing';
+    else if (ready.length > 0) status = 'ready';
+    else if (isDrained) {
+        status = hasEverBeenReady ? 'exhausted' : 'error';
+        if (!hasEverBeenReady) error = NO_LYRICS_ERROR;
+    } else status = 'loading';
 
     return {
-        playlist,
-        currentSong: playlist[currentRoundIndex],
-        nextSong: playlist[currentRoundIndex + 1] || null,
-        currentRoundIndex,
-        totalRounds: playlist.length,
-        isMixing,
-        mixError,
-        nextRound,
-        isLastRound: currentRoundIndex === playlist.length - 1,
-        loadMore,
-        isFetchingMore,
-        isCatalogExhausted,
-        pivotAlgorithm,
-        defibrillatorAlgorithm,
+        currentSong: ready[0] ?? null,
+        nextSong: ready[1] ?? null,
+        status,
+        error,
+        hasNext: ready.length > 1,
+        isLoadingNext: ready.length <= 1 && (inflight > 0 || candidatesLeft > 0),
+        advance,
     };
 };

@@ -103,26 +103,6 @@ export const getSmartArtists = async (user: User | null): Promise<string[]> => {
     }
 };
 
-export const getEasyWinSongId = async (user: User | null): Promise<string | null> => {
-    if (!user) return null;
-    try {
-        const { data, error } = await supabase
-            .from('history_fillyrics')
-            .select('song_id')
-            .eq('user_id', user.id)
-            .eq('status', 'won')
-            .limit(20);
-
-        if (error || !data || data.length === 0) return null;
-
-        const randomTrack = data[Math.floor(Math.random() * data.length)];
-        return randomTrack.song_id;
-    } catch (err) {
-        console.error('Erreur Défibrillateur:', err);
-        return null;
-    }
-};
-
 export const saveBlindTestResult = async (
     user: User | null,
     sessionId: string,
