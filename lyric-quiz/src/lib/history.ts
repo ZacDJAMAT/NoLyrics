@@ -227,3 +227,84 @@ export const getRecentBlindTestSessions = async (user: User | null): Promise<Rec
         return [];
     }
 };
+
+const isMissingTableError = (error: { code?: string; message?: string } | null): boolean => {
+    if (!error) return false;
+    return (
+        error.code === '42P01' ||
+        error.code === 'PGRST205' ||
+        error.code === '404' ||
+        /404|does not exist|schema cache/i.test(error.message ?? '')
+    );
+};
+
+export const saveFillyricsSession = async (
+    user: User | null,
+    sessionId: string,
+    selection: any[]
+) => {
+    if (!user || !selection || selection.length === 0) return;
+
+    try {
+        const { error } = await supabase.from('fillyrics_sessions').insert([
+            {
+                session_id: sessionId,
+                user_id: user.id,
+                selected_artists: selection,
+            },
+        ]);
+        if (error && !isMissingTableError(error)) {
+            console.error('Erreur sauvegarde Session FILLyrics :', error);
+        }
+    } catch (error) {
+        console.error('Erreur sauvegarde Session FILLyrics :', error);
+    }
+};
+
+export const getRecentFillyricsSessions = async (user: User | null): Promise<RecentGame[]> => {
+    if (!user) return [];
+
+    try {
+        const { data, error } = await supabase
+            .from('fillyrics_sessions')
+            .select('session_id, selected_artists, created_at')
+            .eq('user_id', user.id)
+            .order('created_at', { ascending: false })
+            .limit(30);
+
+        if (error) {
+            if (!isMissingTableError(error)) {
+                console.error('Erreur SQL récupération sessions FILLyrics :', error);
+            }
+            return [];
+        }
+        if (!data) return [];
+
+        const recentGames: RecentGame[] = [];
+        const seenCombos = new Set<string>();
+
+        for (const row of data) {
+            const comboId = row.selected_artists
+                .map((a: any) => a.id)
+                .sort()
+                .join('-');
+
+            if (!seenCombos.has(comboId)) {
+                seenCombos.add(comboId);
+
+                recentGames.push({
+                    id: row.session_id,
+                    artists: row.selected_artists,
+                    timestamp: new Date(row.created_at).getTime(),
+                });
+            }
+
+            if (recentGames.length >= 5) break;
+        }
+
+        return recentGames;
+    } catch (err) {
+        console.error('Erreur getRecentFillyricsSessions:', err);
+        return [];
+    }
+};

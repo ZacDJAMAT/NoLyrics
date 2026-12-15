@@ -30,8 +30,9 @@ const SLIDES = [
         title: 'LA SURVIE',
         desc: (
             <>
-                Dès qu'un contrat est sécurisé, la jauge de temps{' '}
-                <strong className="text-[#4ade80]">remonte à 100%</strong>. Le vide est puni.
+                Tu as <strong className="text-[#4ade80]">5 contrats</strong>. Raté de peu : le
+                contrat est endommagé (<strong className="text-[#4ade80]">20s</strong>). Un
+                contrat endommagé qui échoue est perdu. Un contrat réussi est réparé.
             </>
         ),
         visual: (
@@ -54,9 +55,8 @@ const SLIDES = [
         title: 'LA PRIME',
         desc: (
             <>
-                Trouve tous les mots (100%){' '}
-                <strong className="text-[#4ade80]">3 fois de suite</strong> pour récupérer un
-                contrat perdu.
+                Enchaîne les victoires (une manche parfaite compte double) : à{' '}
+                <strong className="text-[#4ade80]">3 de série</strong>, tu regagnes un contrat.
             </>
         ),
         visual: (

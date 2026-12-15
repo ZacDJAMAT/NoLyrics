@@ -69,7 +69,7 @@ export const fetchLyrics = async (artist: string, title: string): Promise<string
             .select('has_lyrics, lyrics_text')
             .eq('artist_name', cleanArtist)
             .eq('title', cleanTitle)
-            .single();
+            .maybeSingle();
 
         if (!cacheError && cachedData) {
             if (!cachedData.has_lyrics) {
@@ -85,10 +85,16 @@ export const fetchLyrics = async (artist: string, title: string): Promise<string
 
         const query = `${artist} ${title}`;
         const url = `https://lrclib.net/api/search?q=${encodeURIComponent(query)}`;
-        const response = await fetch(url);
-
-        if (!response.ok) throw new Error('API externe indisponible');
-        const data = await response.json();
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 8000);
+        let data: any;
+        try {
+            const response = await fetch(url, { signal: controller.signal });
+            if (!response.ok) throw new Error('API externe indisponible');
+            data = await response.json();
+        } finally {
+            clearTimeout(timeoutId);
+        }
 
         let foundLyrics: string | null = null;
 

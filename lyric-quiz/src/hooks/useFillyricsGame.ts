@@ -12,8 +12,10 @@ export const useFillyricsGame = (
     roundIndex: number,
     currentContractTime: number,
     onError: (message: string) => void,
-    seed?: string
+    seed?: string,
+    difficulty?: { targetWordCount: number; thresholdPercent: number }
 ) => {
+    const [frozenDifficulty] = useState(difficulty);
     const [lyricsData, setLyricsData] = useState<Word[][] | null>(null);
     const [totalWords, setTotalWords] = useState<number>(0);
     const [isFetchingLyrics, setIsFetchingLyrics] = useState<boolean>(true);
@@ -38,10 +40,13 @@ export const useFillyricsGame = (
     const [isTimerDisabled, setIsTimerDisabled] = useState<boolean>(false);
 
     const targetWordCount = useMemo(
-        () => Math.min(5 + Math.floor(roundIndex / 2), 15),
-        [roundIndex]
+        () => frozenDifficulty?.targetWordCount ?? Math.min(5 + Math.floor(roundIndex / 2), 15),
+        [frozenDifficulty, roundIndex]
     );
-    const thresholdPercent = useMemo(() => Math.min(20 + roundIndex * 10, 80), [roundIndex]);
+    const thresholdPercent = useMemo(
+        () => frozenDifficulty?.thresholdPercent ?? Math.min(20 + roundIndex * 10, 80),
+        [frozenDifficulty, roundIndex]
+    );
 
     const findNextTarget = useCallback((data: Word[][], startL: number, startW: number) => {
         for (let l = startL; l < data.length; l++) {
@@ -77,6 +82,10 @@ export const useFillyricsGame = (
                     seed ? createSeededRng(seed) : undefined
                 );
                 if (ignore) return;
+                if (actualWords === 0) {
+                    onError('Aucun mot à masquer.');
+                    return;
+                }
 
                 setLyricsData(parsedLyrics);
                 setTotalWords(actualWords);
@@ -262,7 +271,7 @@ export const useFillyricsGame = (
             );
             setTimeLeft(0);
         }
-    }, [gameStatus, isTimerDisabled, user, song.id]);
+    }, [gameStatus, isTimerDisabled, user, song.id, song.artist.name]);
 
     const cycleNextWord = useCallback(() => {
         if (gameStatus !== 'playing' || !activeWordCoords || !lyricsData) return;

@@ -207,7 +207,7 @@ export default function FillyricsSummaryScreen({
                                 }`}
                             >
                                 <span className="absolute top-2 left-2 font-mono text-[10px] text-white/30">
-                                    #0{i + 1}
+                                    #{String(i + 1).padStart(2, '0')}
                                 </span>
 
                                 {isPerfect && (

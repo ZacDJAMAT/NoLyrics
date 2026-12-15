@@ -8,6 +8,7 @@ import LyricsGrid from '@/features/allmusic/LyricsGrid';
 import FillyricsInlineComposer from './FillyricsInlineComposer';
 
 import ContractHUD from './ContractHUD';
+import { isNearMiss } from './contracts';
 
 interface FillyricsGameRoundProps {
     song: Song;
@@ -16,6 +17,8 @@ interface FillyricsGameRoundProps {
     roundIndex: number;
     currentContractTime: number;
     seed?: string;
+    difficulty?: { targetWordCount: number; thresholdPercent: number };
+    isContractDamaged?: boolean;
 
     onSkip: () => void;
     onRoundEnd: (
@@ -34,6 +37,8 @@ export default function FillyricsGameRound({
     onSkip,
     currentContractTime,
     seed,
+    difficulty,
+    isContractDamaged,
 }: FillyricsGameRoundProps) {
     const [nextRoundTimer, setNextRoundTimer] = useState(5);
     const hasEnded = useRef(false);
@@ -67,7 +72,7 @@ export default function FillyricsGameRound({
         foundWordsCount,
         totalWords,
         savedContractTime,
-    } = useFillyricsGame(sessionId, song, roundIndex, currentContractTime, handleError, seed);
+    } = useFillyricsGame(sessionId, song, roundIndex, currentContractTime, handleError, seed, difficulty);
 
     const handleWordClick = useCallback(
         (l: number, w: number) => {
@@ -116,6 +121,15 @@ export default function FillyricsGameRound({
         savedContractTime,
     ]);
 
+    const failText =
+        difficulty === undefined || isContractDamaged === undefined
+            ? 'Contrat Échoué • Vie Perdue'
+            : !isContractDamaged &&
+                foundWordsCount >= 1 &&
+                isNearMiss(scorePercentage, thresholdPercent)
+              ? 'Contrat Endommagé • -10s'
+              : 'Contrat Perdu';
+
     return (
         <div className="bg-background selection:bg-secondary selection:text-secondary-foreground relative flex min-h-screen flex-col overflow-clip font-sans">
             <AnimatePresence>
@@ -159,7 +173,7 @@ export default function FillyricsGameRound({
                         onClick={skipRound}
                         className="group font-texte hover:text-secondary flex items-center gap-2 text-[10px] tracking-widest text-white/30 uppercase transition-all"
                     >
-                        Skip{' '}
+                        Abandonner{' '}
                         <SkipForward className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                     </button>
                 </div>
@@ -225,7 +239,7 @@ export default function FillyricsGameRound({
                                 >
                                     {gameStatus === 'won'
                                         ? `Contrat Rempli • +${scorePoints} pts`
-                                        : 'Contrat Échoué • Vie Perdue'}
+                                        : failText}
                                 </span>
                             </div>
                         </motion.div>
