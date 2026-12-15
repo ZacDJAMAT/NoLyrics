@@ -184,7 +184,7 @@ export default function FillyricsLobbyScreen() {
     );
 
     return (
-        <div className="bg-background text-foreground min-h-screen p-6 pb-32">
+        <div className="bg-background text-foreground min-h-screen p-6 pb-48">
             {renderFavoritesModal()}
             <AnimatePresence>
                 {errorMessage && (

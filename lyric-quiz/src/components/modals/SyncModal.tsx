@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext.tsx';
 import { supabase } from '../../lib/supabase.ts';
 
@@ -13,10 +13,13 @@ export default function SyncModal({ onComplete }: SyncModalProps) {
     const guestHistoryString = localStorage.getItem('guest_history');
     const guestHistory = guestHistoryString ? JSON.parse(guestHistoryString) : [];
 
-    if (!user || guestHistory.length === 0) {
-        onComplete();
-        return null;
-    }
+    const hasNothingToSync = !user || guestHistory.length === 0;
+
+    useEffect(() => {
+        if (hasNothingToSync) onComplete();
+    }, [hasNothingToSync, onComplete]);
+
+    if (hasNothingToSync) return null;
 
     const handleSync = async () => {
         setIsSyncing(true);

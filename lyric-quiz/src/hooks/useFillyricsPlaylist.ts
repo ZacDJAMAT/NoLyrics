@@ -148,7 +148,11 @@ const buildCandidates = async (selection: SelectionItem[], user: User | null) =>
             artists.map((a) => a.data.id),
             100
         );
-        return dedupe(roundRobin(groups));
+        // Keep only tracks whose main artist is the selected one (no features/remixes of others).
+        const ownGroups = groups.map((tracks, i) =>
+            tracks.filter((t) => t.artist.id.toString() === artists[i].data.id.toString())
+        );
+        return dedupe(roundRobin(ownGroups));
     }
 
     const [groups, exploration] = await Promise.all([
