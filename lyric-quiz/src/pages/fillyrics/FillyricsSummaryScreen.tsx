@@ -287,7 +287,7 @@ export default function FillyricsSummaryScreen({
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: stampDelay + 0.5, duration: 0.5 }}
-                className="pointer-events-none fixed right-0 bottom-0 left-0 z-50 flex w-full flex-col gap-4 bg-gradient-to-t from-black via-black/90 to-transparent p-6 pt-24 sm:flex-row sm:justify-center"
+                className="pointer-events-none fixed right-0 bottom-0 left-0 z-50 flex w-full flex-col gap-4 bg-gradient-to-t from-black via-black/90 to-transparent p-6 pt-24 pb-20 sm:flex-row lg:pb-6 sm:justify-center"
             >
                 <Button
                     onClick={onReplay}

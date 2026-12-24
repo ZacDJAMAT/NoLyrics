@@ -264,10 +264,10 @@ export function useMultiplayerGame(matchId: string | undefined, user: any) {
             abandonMatch(matchId, user!.id);
         };
         window.addEventListener('beforeunload', handleBeforeUnload);
-        window.addEventListener('unload', handleUnload);
+        window.addEventListener('pagehide', handleUnload);
         return () => {
             window.removeEventListener('beforeunload', handleBeforeUnload);
-            window.removeEventListener('unload', handleUnload);
+            window.removeEventListener('pagehide', handleUnload);
         };
     }, [matchId, isSpectator, showEndScreen, user]);
 

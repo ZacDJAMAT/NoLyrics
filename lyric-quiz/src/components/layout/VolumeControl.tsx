@@ -1,10 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Volume1, Volume2, VolumeX } from 'lucide-react';
 
 import { Slider } from '@/components/ui/slider';
 import { useVolumeStore } from '@/stores/volume';
 
+// Artist lobbies have a bottom bar as wide as the screen on mobile.
+const LOBBY_PATHS = ['/mode/blindtest', '/mode/fillyrics'];
+
 export default function VolumeControl() {
+    const { pathname } = useLocation();
+    const isLobby = LOBBY_PATHS.includes(pathname.replace(/\/$/, ''));
     const volume = useVolumeStore((s) => s.volume);
     const muted = useVolumeStore((s) => s.muted);
     const setVolume = useVolumeStore((s) => s.setVolume);
@@ -46,7 +52,7 @@ export default function VolumeControl() {
     return (
         <div
             ref={containerRef}
-            className="bg-card/60 fixed right-3 bottom-28 z-[60] flex items-center gap-2 rounded-full border border-white/10 p-1.5 shadow-lg backdrop-blur-md md:right-6 md:bottom-6"
+            className={`bg-card/60 fixed right-3 z-[60] flex items-center gap-2 rounded-full border border-white/10 p-1.5 shadow-lg backdrop-blur-md md:right-6 md:bottom-6 ${isLobby ? 'bottom-28' : 'bottom-5'}`}
         >
             <button
                 type="button"

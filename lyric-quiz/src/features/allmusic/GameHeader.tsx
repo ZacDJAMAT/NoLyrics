@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { ArrowLeft, Pause, Play, Volume2 } from 'lucide-react';
 
 import { Song } from '../../types.ts';
@@ -36,12 +37,11 @@ export default function GameHeader({
         applyVolume(previewRef.current);
     }, [volume, muted, previewSrc]);
 
-    const ensureFreshSrc = async (audio: HTMLAudioElement) => {
+    // flushSync: the new src must be committed before play(), otherwise the load aborts it.
+    const ensureFreshSrc = async () => {
         const url = await getFreshPreview(song);
         if (url && url !== previewSrc) {
-            audio.src = url;
-            applyVolume(audio);
-            setFreshPreview({ id: song.id, url });
+            flushSync(() => setFreshPreview({ id: song.id, url }));
         }
     };
 
@@ -82,7 +82,7 @@ export default function GameHeader({
 
         let cancelled = false;
         if (autoPlayPreview && song.preview) {
-            void ensureFreshSrc(audio)
+            void ensureFreshSrc()
                 .then(() => (cancelled ? undefined : audio.play()))
                 .then(() => {
                     if (!cancelled) setIsPlayingPreview(true);
@@ -101,7 +101,7 @@ export default function GameHeader({
 
         if (audio.paused) {
             try {
-                await ensureFreshSrc(audio);
+                await ensureFreshSrc();
                 await audio.play();
                 setIsPlayingPreview(true);
             } catch {

@@ -214,10 +214,10 @@ export function useFillyricsMultiplayerGame(matchId: string | undefined, user: a
             abandonMatch(matchId, user!.id);
         };
         window.addEventListener('beforeunload', handleBeforeUnload);
-        window.addEventListener('unload', handleUnload);
+        window.addEventListener('pagehide', handleUnload);
         return () => {
             window.removeEventListener('beforeunload', handleBeforeUnload);
-            window.removeEventListener('unload', handleUnload);
+            window.removeEventListener('pagehide', handleUnload);
         };
     }, [matchId, isSpectator, isEliminated, isFinished, user]);
 

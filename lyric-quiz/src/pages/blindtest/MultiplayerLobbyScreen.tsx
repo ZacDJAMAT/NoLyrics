@@ -99,8 +99,8 @@ export default function MultiplayerLobbyScreen() {
         const handleUnload = () => {
             abandonMatch(matchId, user.id);
         };
-        window.addEventListener('unload', handleUnload);
-        return () => window.removeEventListener('unload', handleUnload);
+        window.addEventListener('pagehide', handleUnload);
+        return () => window.removeEventListener('pagehide', handleUnload);
     }, [matchId, user, hasJoinedNow]);
 
     const handleLeave = async () => {
