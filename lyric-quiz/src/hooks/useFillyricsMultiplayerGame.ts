@@ -16,14 +16,20 @@ import {
 } from '@/lib/multiplayer';
 import { buildFillyricsOnlinePlaylist } from '@/lib/fillyricsOnline';
 import { MultiplayerMatch, Song } from '@/types';
+import { parseFillyricsSettings } from '@/lib/gameSettings';
+import {
+    applyRoundResult,
+    CHOICE_TIME,
+    ContractState,
+    createContractState,
+    getDifficulty,
+    getRules,
+} from '@/features/fillyrics/contracts';
 
-const PREVIEW_SECONDS = 30;
-const PLAY_SECONDS = 50;
-const CONTRACT_TIME = 30;
-const MAX_CONTRACTS = 5;
-const INITIAL_CONTRACTS: number[] = Array(MAX_CONTRACTS).fill(CONTRACT_TIME);
+const PREVIEW_SECONDS = CHOICE_TIME;
+const ROUND_MARGIN_SECONDS = 15;
 
-type LocalState = { contracts: number[]; score: number; perfects: number };
+type LocalState = ContractState & { score: number };
 type RoundStats = {
     foundWords: number;
     totalWords: number;
@@ -38,7 +44,12 @@ const loadState = (matchId: string | undefined): LocalState | null => {
     try {
         const raw = sessionStorage.getItem(stateKey(matchId));
         const parsed = raw ? JSON.parse(raw) : null;
-        return parsed && Array.isArray(parsed.contracts) ? parsed : null;
+        return parsed &&
+            Array.isArray(parsed.contracts) &&
+            typeof parsed.streak === 'number' &&
+            typeof parsed.level === 'number'
+            ? parsed
+            : null;
     } catch {
         return null;
     }
@@ -60,13 +71,27 @@ export function useFillyricsMultiplayerGame(matchId: string | undefined, user: a
     const [isJoiningRematch, setIsJoiningRematch] = useState(false);
     const [timeLeft, setTimeLeft] = useState<number | null>(null);
 
+    const settings = useMemo(() => parseFillyricsSettings(match?.settings), [match?.settings]);
+    const { difficulty } = settings;
+    const rules = getRules(difficulty);
+
     const [initialState] = useState(() => loadState(matchId));
-    const [contracts, setContracts] = useState<number[]>(
-        initialState?.contracts ?? INITIAL_CONTRACTS
+    const [storedState, setStoredState] = useState<ContractState | null>(
+        initialState
+            ? {
+                  contracts: initialState.contracts,
+                  streak: initialState.streak,
+                  level: initialState.level,
+              }
+            : null
     );
-    const contractsRef = useRef<number[]>(initialState?.contracts ?? INITIAL_CONTRACTS);
+    const storedStateRef = useRef<ContractState | null>(storedState);
+    const contractState = storedState ?? createContractState(difficulty);
+    const contracts = contractState.contracts;
     const scoreRef = useRef(initialState?.score ?? 0);
-    const perfectsRef = useRef(initialState?.perfects ?? 0);
+    const [skipsUsed, setSkipsUsed] = useState(0);
+    const skipsUsedRef = useRef(0);
+    const skipsLeft = Math.max(0, rules.skips - skipsUsed);
     const [readyRound, setReadyRound] = useState(-1);
     const [answeredRound, setAnsweredRound] = useState(-1);
 
@@ -108,7 +133,7 @@ export function useFillyricsMultiplayerGame(matchId: string | undefined, user: a
                 return {
                     ...prev,
                     ...updatedMatch,
-                    playlist: updatedMatch.playlist || prev.playlist,
+                    playlist: prev.playlist ?? updatedMatch.playlist,
                     artists_selection: updatedMatch.artists_selection || prev.artists_selection,
                 };
             });
@@ -143,6 +168,7 @@ export function useFillyricsMultiplayerGame(matchId: string | undefined, user: a
                 : updateMatchSync(m.id, fromIndex + 1, 'transition', PREVIEW_SECONDS),
         []
     );
+    const playSeconds = rules.intactTime + ROUND_MARGIN_SECONDS;
 
     useEffect(() => {
         if (!isDriver || !match || match.status !== 'playing' || !match.sync_round_ends_at) return;
@@ -158,24 +184,26 @@ export function useFillyricsMultiplayerGame(matchId: string | undefined, user: a
                 activePlayers.length > 0 && activePlayers.every((p) => p.ready_round === i);
             if (expired || allReady)
                 trigger(`transition_${i}`, () =>
-                    updateMatchSync(match.id, i, 'playing', PLAY_SECONDS)
+                    updateMatchSync(match.id, i, 'playing', playSeconds)
                 );
         } else {
             const allAnswered =
                 activePlayers.length > 0 && activePlayers.every((p) => p.last_answered_round >= i);
             if (expired || allAnswered) trigger(`playing_${i}`, () => advanceToPreview(match, i));
         }
-    }, [timeLeft, isDriver, match, trigger, advanceToPreview]);
+    }, [timeLeft, isDriver, match, trigger, advanceToPreview, playSeconds]);
 
     useEffect(() => {
         if (!match || match.status !== 'playing' || !match.started_at) return;
+        const maxMs =
+            ((match.playlist?.length ?? 0) * (PREVIEW_SECONDS + playSeconds) + 120) * 1000;
         const checkTimeout = () => {
-            if (Date.now() - new Date(match.started_at!).getTime() > 25 * 60 * 1000)
+            if (Date.now() - new Date(match.started_at!).getTime() > maxMs)
                 forceFinishMatch(match.id);
         };
         const interval = setInterval(checkTimeout, 10000);
         return () => clearInterval(interval);
-    }, [match?.status, match?.started_at, match?.id]);
+    }, [match?.status, match?.started_at, match?.id, match?.playlist?.length, playSeconds]);
 
     useEffect(() => {
         if (!matchId || isSpectator || isEliminated || isFinished) return;
@@ -204,47 +232,47 @@ export function useFillyricsMultiplayerGame(matchId: string | undefined, user: a
     const handleSkipPreview = useCallback(() => {
         if (!isDriver || !match || match.sync_round_status !== 'transition') return;
         const i = match.sync_round_index || 0;
+        if (skipsUsedRef.current >= rules.skips || i >= match.playlist.length - 1) return;
+        if (lastTriggerRef.current === `transition_${i}`) return;
+        skipsUsedRef.current += 1;
+        setSkipsUsed(skipsUsedRef.current);
         trigger(`transition_${i}`, () => advanceToPreview(match, i));
-    }, [isDriver, match, trigger, advanceToPreview]);
+    }, [isDriver, match, trigger, advanceToPreview, rules.skips]);
 
     const handleRoundEnd = useCallback(
         async (won: boolean, points: number, stats: RoundStats) => {
             if (!match || !user) return;
             const i = currentRoundIndex;
 
-            const next = [...contractsRef.current];
-            const isPerfect = stats.foundWords === stats.totalWords && stats.totalWords > 0;
-            if (!won) {
-                next.shift();
-                perfectsRef.current = 0;
-            } else {
-                next[0] = CONTRACT_TIME;
-                if (isPerfect) {
-                    perfectsRef.current += 1;
-                    if (perfectsRef.current >= 3) {
-                        if (next.length < MAX_CONTRACTS) next.push(CONTRACT_TIME);
-                        perfectsRef.current = 0;
-                    }
-                } else {
-                    perfectsRef.current = 0;
-                }
-            }
+            const current = storedStateRef.current ?? createContractState(difficulty);
+            const { state: nextState } = applyRoundResult(
+                current,
+                {
+                    won,
+                    foundWords: stats.foundWords,
+                    totalWords: stats.totalWords,
+                    thresholdPercent: getDifficulty(current.level, difficulty).thresholdPercent,
+                },
+                difficulty
+            );
 
             const score = Math.max(scoreRef.current, match.players[user.id]?.score ?? 0) + points;
             scoreRef.current = score;
-            contractsRef.current = next;
-            setContracts(next);
+            storedStateRef.current = nextState;
+            setStoredState(nextState);
+            skipsUsedRef.current = 0;
+            setSkipsUsed(0);
             setAnsweredRound(i);
-            saveState(match.id, { contracts: next, score, perfects: perfectsRef.current });
+            saveState(match.id, { ...nextState, score });
 
             await patchPlayer(match.id, user.id, {
                 score,
                 last_answered_round: i,
-                contracts: next,
+                contracts: nextState.contracts,
             });
-            if (next.length <= 0) await setPlayerFinished(match.id, user.id);
+            if (nextState.contracts.length <= 0) await setPlayerFinished(match.id, user.id);
         },
-        [match, user, currentRoundIndex]
+        [match, user, currentRoundIndex, difficulty]
     );
 
     const handleRoundSkip = useCallback(() => {
@@ -285,7 +313,7 @@ export function useFillyricsMultiplayerGame(matchId: string | undefined, user: a
         setIsCreatingRematch(true);
         try {
             const artistIds = match.artists_selection.map((a: any) => a.data.id);
-            const songs = await buildFillyricsOnlinePlaylist(artistIds);
+            const songs = await buildFillyricsOnlinePlaylist(artistIds, settings.songCount);
             if (songs.length === 0) return alert('Aucune parole disponible pour ces artistes.');
 
             const newMatchId = await createMatch(
@@ -293,7 +321,8 @@ export function useFillyricsMultiplayerGame(matchId: string | undefined, user: a
                 await getUsername(),
                 songs,
                 match.artists_selection,
-                'fill'
+                'fill',
+                settings
             );
             if (newMatchId) {
                 await setRematchId(match.id, newMatchId);
@@ -317,6 +346,9 @@ export function useFillyricsMultiplayerGame(matchId: string | undefined, user: a
             match,
             timeLeft: timeLeft || 0,
             contracts,
+            contractState,
+            difficulty,
+            rules,
             sessionId,
             isCreatingRematch,
             isJoiningRematch,
@@ -328,6 +360,8 @@ export function useFillyricsMultiplayerGame(matchId: string | undefined, user: a
             isEliminated,
             isReady,
             hasAnswered,
+            skipsLeft,
+            canSkip: isDriver && skipsLeft > 0 && currentRoundIndex < playlist.length - 1,
             currentRoundIndex,
             currentSong,
             nextSong,

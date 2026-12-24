@@ -84,7 +84,10 @@ export function useMultiplayerGame(matchId: string | undefined, user: any) {
     const sortedPlayers = [...playersList].sort((a, b) => b.score - a.score);
     const topPlayer = sortedPlayers.length > 0 ? sortedPlayers[0] : null;
 
-    const audio = useBlindTestAudio(currentSong?.preview || null);
+    const audio = useBlindTestAudio(
+        currentSong,
+        match?.playlist ? ((match.playlist[currentRoundIndex + 1] as Song) ?? null) : null
+    );
 
     useEffect(() => {
         if (!matchId) return;
@@ -104,7 +107,7 @@ export function useMultiplayerGame(matchId: string | undefined, user: any) {
                 return {
                     ...prev,
                     ...updatedMatch,
-                    playlist: updatedMatch.playlist || prev.playlist,
+                    playlist: prev.playlist ?? updatedMatch.playlist,
                     artists_selection: updatedMatch.artists_selection || prev.artists_selection,
                 };
             });

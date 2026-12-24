@@ -1,15 +1,20 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, PanInfo } from 'framer-motion';
+import { CHOICE_TIME, FillyricsRules, getRules } from './contracts';
+import { FillyricsDifficulty } from '@/lib/gameSettings';
 import { ArrowDownToLine, Loader2, MousePointer2, ShieldAlert, Star } from 'lucide-react';
 
-const SLIDES = [
+const buildSlides = (rules: FillyricsRules) => {
+    const skipsText = `${rules.skips} ${rules.skips > 1 ? 'passes' : 'passe'} maximum`;
+    return [
     {
         id: 'cible',
         title: 'LA CIBLE',
         desc: (
             <>
-                Tu as <strong className="text-[#4ade80]">30 secondes</strong> pour scroller vers le
-                bas. Aucun retour en arrière possible. Choisis bien.
+                Tu as <strong className="text-[#4ade80]">{CHOICE_TIME} secondes</strong> pour
+                choisir ta piste, et <strong className="text-[#4ade80]">{skipsText}</strong>.
+                Aucun retour en arrière possible. Choisis bien.
             </>
         ),
         visual: (
@@ -30,9 +35,10 @@ const SLIDES = [
         title: 'LA SURVIE',
         desc: (
             <>
-                Tu as <strong className="text-[#4ade80]">5 contrats</strong>. Raté de peu : le
-                contrat est endommagé (<strong className="text-[#4ade80]">20s</strong>). Un
-                contrat endommagé qui échoue est perdu. Un contrat réussi est réparé.
+                Tu as <strong className="text-[#4ade80]">{rules.maxContracts} contrats</strong> de{' '}
+                <strong className="text-[#4ade80]">{rules.intactTime}s</strong>. Raté de peu : le
+                contrat est endommagé (<strong className="text-[#4ade80]">{rules.damagedTime}s</strong>
+                ). Un contrat endommagé qui échoue est perdu. Un contrat réussi est réparé.
             </>
         ),
         visual: (
@@ -55,8 +61,19 @@ const SLIDES = [
         title: 'LA PRIME',
         desc: (
             <>
-                Enchaîne les victoires (une manche parfaite compte double) : à{' '}
-                <strong className="text-[#4ade80]">3 de série</strong>, tu regagnes un contrat.
+                {rules.regainStreak === null ? (
+                    <>
+                        Les contrats perdus ne reviennent{' '}
+                        <strong className="text-[#4ade80]">jamais</strong>. Chaque victoire durcit la
+                        manche suivante.
+                    </>
+                ) : (
+                    <>
+                        Enchaîne les victoires (une manche parfaite compte double) : à{' '}
+                        <strong className="text-[#4ade80]">{rules.regainStreak} de série</strong>,
+                        tu regagnes un contrat.
+                    </>
+                )}
             </>
         ),
         visual: (
@@ -73,17 +90,19 @@ const SLIDES = [
         ),
     },
 ];
+};
 
-export default function FillyricsBriefing() {
+export default function FillyricsBriefing({ difficulty }: { difficulty: FillyricsDifficulty }) {
+    const slides = useMemo(() => buildSlides(getRules(difficulty)), [difficulty]);
     const [step, setStep] = useState(0);
     const wheelTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
     const handleNext = () => {
-        setStep((prev) => (prev + 1) % SLIDES.length);
+        setStep((prev) => (prev + 1) % slides.length);
     };
 
     const handlePrev = () => {
-        setStep((prev) => (prev === 0 ? SLIDES.length - 1 : prev - 1));
+        setStep((prev) => (prev === 0 ? slides.length - 1 : prev - 1));
     };
 
     const handleWheel = (e: React.WheelEvent) => {
@@ -177,19 +196,19 @@ export default function FillyricsBriefing() {
                             transition={{ duration: 0.2 }}
                             className="flex flex-col items-center gap-6"
                         >
-                            {SLIDES[step].visual}
+                            {slides[step].visual}
                             <div>
                                 <h3 className="font-titre mb-2 text-2xl text-white">
-                                    {SLIDES[step].title}
+                                    {slides[step].title}
                                 </h3>
-                                <p className="font-texte text-white/70">{SLIDES[step].desc}</p>
+                                <p className="font-texte text-white/70">{slides[step].desc}</p>
                             </div>
                         </motion.div>
                     </AnimatePresence>
                 </motion.div>
 
                 <div className="mt-8 flex gap-3">
-                    {SLIDES.map((_, i) => (
+                    {slides.map((_, i) => (
                         <button
                             key={i}
                             onClick={(e) => {

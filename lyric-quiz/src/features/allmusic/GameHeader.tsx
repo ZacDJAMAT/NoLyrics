@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, Pause, Play, Volume2 } from 'lucide-react';
 
 import { Song } from '../../types.ts';
 import UserMenuButton from '../../components/layout/UserMenuButton.tsx';
 import { Button } from '../../components/ui/button.tsx';
+import { getFreshPreview } from '../../lib/preview.ts';
+import { applyVolume, useVolumeStore } from '../../stores/volume.ts';
 
 interface GameHeaderProps {
     song: Song;
@@ -23,6 +25,25 @@ export default function GameHeader({
     const [previewProgress, setPreviewProgress] = useState(0);
 
     const previewRef = useRef<HTMLAudioElement | null>(null);
+    const [freshPreview, setFreshPreview] = useState<{ id: Song['id']; url: string } | null>(null);
+    const volume = useVolumeStore((s) => s.volume);
+    const muted = useVolumeStore((s) => s.muted);
+
+    const previewSrc =
+        freshPreview && freshPreview.id === song.id ? freshPreview.url : song.preview;
+
+    useLayoutEffect(() => {
+        applyVolume(previewRef.current);
+    }, [volume, muted, previewSrc]);
+
+    const ensureFreshSrc = async (audio: HTMLAudioElement) => {
+        const url = await getFreshPreview(song);
+        if (url && url !== previewSrc) {
+            audio.src = url;
+            applyVolume(audio);
+            setFreshPreview({ id: song.id, url });
+        }
+    };
 
     useEffect(() => {
         const fetchFeats = async () => {
@@ -59,12 +80,19 @@ export default function GameHeader({
         setIsPlayingPreview(false);
         setPreviewProgress(0);
 
+        let cancelled = false;
         if (autoPlayPreview && song.preview) {
-            void audio
-                .play()
-                .then(() => setIsPlayingPreview(true))
+            void ensureFreshSrc(audio)
+                .then(() => (cancelled ? undefined : audio.play()))
+                .then(() => {
+                    if (!cancelled) setIsPlayingPreview(true);
+                })
                 .catch(() => setIsPlayingPreview(false));
         }
+        return () => {
+            cancelled = true;
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [song.id, song.preview, autoPlayPreview]);
 
     const togglePreview = async () => {
@@ -73,6 +101,7 @@ export default function GameHeader({
 
         if (audio.paused) {
             try {
+                await ensureFreshSrc(audio);
                 await audio.play();
                 setIsPlayingPreview(true);
             } catch {
@@ -148,7 +177,7 @@ export default function GameHeader({
 
                             <audio
                                 ref={previewRef}
-                                src={song.preview}
+                                src={previewSrc}
                                 preload="none"
                                 onTimeUpdate={() => {
                                     const audio = previewRef.current;

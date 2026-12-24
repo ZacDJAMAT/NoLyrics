@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useFillyricsPlaylist } from '@/hooks/useFillyricsPlaylist';
 import { Button } from '@/components/ui/button';
@@ -13,11 +13,13 @@ import FillyricsExhaustedScreen from '@/pages/fillyrics/FillyricsExhaustedScreen
 import { SelectionItem } from '@/pages/fillyrics/FillyricsLobbyScreen';
 import {
     applyRoundResult,
-    CONTRACT_TIME,
+    CHOICE_TIME,
     ContractState,
     createContractState,
     getDifficulty,
+    getRules,
 } from '@/features/fillyrics/contracts';
+import { FillyricsSettings, parseFillyricsSettings } from '@/lib/gameSettings';
 import { useAuth } from '@/contexts/AuthContext';
 import { saveFillyricsSession } from '@/lib/history';
 import { Song } from '@/types';
@@ -43,7 +45,6 @@ interface RoundSetup {
     contractTime: number;
 }
 
-const CHOICE_TIME = 30;
 const ADVANCE_DELAY_MS = 500;
 
 export default function FillyricsGameScreen() {
@@ -51,6 +52,10 @@ export default function FillyricsGameScreen() {
     const navigate = useNavigate();
     const selection: unknown = location.state?.selection;
     const isValidSelection = Array.isArray(selection);
+    const settings = useMemo(
+        () => parseFillyricsSettings(location.state?.settings),
+        [location.state?.settings]
+    );
     const [runKey, setRunKey] = useState(0);
 
     useEffect(() => {
@@ -63,6 +68,7 @@ export default function FillyricsGameScreen() {
         <FillyricsSoloRun
             key={runKey}
             selection={selection as SelectionItem[]}
+            settings={settings}
             onReplay={() => setRunKey((k) => k + 1)}
         />
     );
@@ -70,20 +76,27 @@ export default function FillyricsGameScreen() {
 
 function FillyricsSoloRun({
     selection,
+    settings,
     onReplay,
 }: {
     selection: SelectionItem[];
+    settings: FillyricsSettings;
     onReplay: () => void;
 }) {
     const navigate = useNavigate();
     const { user } = useAuth();
 
     const [phase, setPhase] = useState<Phase>('mixing');
-    const [contractState, setContractState] = useState<ContractState>(createContractState);
+    const { difficulty } = settings;
+    const rules = getRules(difficulty);
+    const [contractState, setContractState] = useState<ContractState>(() =>
+        createContractState(difficulty)
+    );
     const [roundSetup, setRoundSetup] = useState<RoundSetup>(() => ({
-        difficulty: getDifficulty(0),
-        contractTime: CONTRACT_TIME,
+        difficulty: getDifficulty(0, difficulty),
+        contractTime: rules.intactTime,
     }));
+    const [skipsLeft, setSkipsLeft] = useState(rules.skips);
     const [playedRoundsCount, setPlayedRoundsCount] = useState(0);
     const [choiceCountdown, setChoiceCountdown] = useState(CHOICE_TIME);
     const [showExtractionModal, setShowExtractionModal] = useState(false);
@@ -102,8 +115,8 @@ function FillyricsSoloRun({
     useEffect(() => {
         if (sessionSavedRef.current || !user || selection.length === 0) return;
         sessionSavedRef.current = true;
-        saveFillyricsSession(user, sessionId, selection);
-    }, [user, sessionId, selection]);
+        saveFillyricsSession(user, sessionId, selection, settings);
+    }, [user, sessionId, selection, settings]);
 
     useEffect(() => {
         return () => {
@@ -138,11 +151,11 @@ function FillyricsSoloRun({
         if (audioRef.current) audioRef.current.pause();
         const state = contractStateRef.current;
         setRoundSetup({
-            difficulty: getDifficulty(state.level),
-            contractTime: state.contracts[0] ?? CONTRACT_TIME,
+            difficulty: getDifficulty(state.level, difficulty),
+            contractTime: state.contracts[0] ?? getRules(difficulty).intactTime,
         });
         setPhase('playing');
-    }, []);
+    }, [difficulty]);
 
     useEffect(() => {
         if (phase === 'preview' && currentSong && !showExtractionModal) {
@@ -155,9 +168,10 @@ function FillyricsSoloRun({
     }, [choiceCountdown, phase, showExtractionModal, currentSong, handlePlay]);
 
     const triggerNext = useCallback(() => {
-        if (phase !== 'preview' || showExtractionModal || !hasNext) return;
+        if (phase !== 'preview' || showExtractionModal || !hasNext || skipsLeft <= 0) return;
+        setSkipsLeft((prev) => prev - 1);
         advance();
-    }, [phase, showExtractionModal, hasNext, advance]);
+    }, [phase, showExtractionModal, hasNext, skipsLeft, advance]);
 
     useEffect(() => {
         const handleWheel = (e: WheelEvent) => {
@@ -191,14 +205,19 @@ function FillyricsSoloRun({
 
     const handleRoundEnd = useCallback(
         (won: boolean, points: number, stats: RoundStats) => {
-            const { state: nextState } = applyRoundResult(contractStateRef.current, {
-                won,
-                foundWords: stats.foundWords,
-                totalWords: stats.totalWords,
-                thresholdPercent: roundSetup.difficulty.thresholdPercent,
-            });
+            const { state: nextState } = applyRoundResult(
+                contractStateRef.current,
+                {
+                    won,
+                    foundWords: stats.foundWords,
+                    totalWords: stats.totalWords,
+                    thresholdPercent: roundSetup.difficulty.thresholdPercent,
+                },
+                difficulty
+            );
             contractStateRef.current = nextState;
             setContractState(nextState);
+            setSkipsLeft(getRules(difficulty).skips);
             setPlayedRoundsCount((prev) => prev + 1);
             if (currentSong) {
                 setRoundResults((prev) => [...prev, { song: currentSong, won, points, stats }]);
@@ -210,7 +229,7 @@ function FillyricsSoloRun({
             }
             scheduleAdvance(ADVANCE_DELAY_MS);
         },
-        [roundSetup, currentSong, scheduleAdvance]
+        [roundSetup, difficulty, currentSong, scheduleAdvance]
     );
 
     return (
@@ -238,7 +257,7 @@ function FillyricsSoloRun({
                 }}
             />
 
-            {phase === 'mixing' && <FillyricsBriefing />}
+            {phase === 'mixing' && <FillyricsBriefing difficulty={difficulty} />}
 
             {(phase === 'preview' || phase === 'playing') && !currentSong && (
                 <div className="bg-background fixed inset-0 z-40 flex flex-col items-center justify-center gap-4">
@@ -261,6 +280,10 @@ function FillyricsSoloRun({
                     onTriggerNext={triggerNext}
                     onPlay={handlePlay}
                     canSkip={hasNext}
+                    nextSong={nextSong}
+                    maxContracts={rules.maxContracts}
+                    skipsLeft={skipsLeft}
+                    intactTime={rules.intactTime}
                 />
             )}
 
@@ -272,8 +295,10 @@ function FillyricsSoloRun({
                     nextSong={nextSong}
                     roundIndex={playedRoundsCount}
                     currentContractTime={roundSetup.contractTime}
+                    intactTime={rules.intactTime}
+                    damagedTime={rules.damagedTime}
                     difficulty={roundSetup.difficulty}
-                    isContractDamaged={roundSetup.contractTime < CONTRACT_TIME}
+                    isContractDamaged={roundSetup.contractTime < rules.intactTime}
                     onRoundEnd={handleRoundEnd}
                     onSkip={handleSkipRound}
                 />

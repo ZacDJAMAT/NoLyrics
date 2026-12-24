@@ -96,7 +96,7 @@ export default function MultiplayerLobbyScreen() {
 
     const handleStartGame = async () => {
         if (!matchId) return;
-        if (isFill) await startMatch(matchId, 30, 'transition');
+        if (isFill) await startMatch(matchId, 20, 'transition');
         else await startMatch(matchId, 25);
     };
 

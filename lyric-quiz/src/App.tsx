@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 
+import VolumeControl from './components/layout/VolumeControl.tsx';
 import SyncModal from './components/modals/SyncModal.tsx';
 import { useAuth } from './contexts/AuthContext';
 import GameScreen from './pages/allmusic/GameScreen.tsx';
@@ -30,7 +31,12 @@ function App() {
     }
 
     if (!user && !isGuest) {
-        return <LoginScreen />;
+        return (
+            <>
+                <LoginScreen />
+                <VolumeControl />
+            </>
+        );
     }
 
     return (
@@ -63,6 +69,7 @@ function App() {
 
                 <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
+            <VolumeControl />
         </>
     );
 }

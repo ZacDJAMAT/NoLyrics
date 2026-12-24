@@ -1,6 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Song } from '@/types';
+import { useFreshPreview } from '@/hooks/useFreshPreview';
+import { applyVolume, useVolumeStore } from '@/stores/volume';
 
-export const useBlindTestAudio = (url: string | null) => {
+export const useBlindTestAudio = (song: Song | null, nextSong?: Song | null) => {
+    const { url, isLoading, refresh, version } = useFreshPreview(song, nextSong);
+    const songKey = song ? String(song.id) : null;
+    const retriedForRef = useRef<string | null>(null);
+    const refreshRef = useRef(refresh);
+    refreshRef.current = refresh;
+    const volume = useVolumeStore((s) => s.volume);
+    const muted = useVolumeStore((s) => s.muted);
     const audioRef = useRef<HTMLAudioElement | null>(null);
     const [isReady, setIsReady] = useState(false);
     const [isPlaying, setIsPlaying] = useState(false);
@@ -12,11 +22,12 @@ export const useBlindTestAudio = (url: string | null) => {
         setIsPlaying(false);
 
         if (!url) {
-            setHasError(true);
+            setHasError(!isLoading);
             return;
         }
 
         const audio = new Audio();
+        applyVolume(audio);
         audio.preload = 'auto';
 
         const handleReady = () => {
@@ -26,8 +37,13 @@ export const useBlindTestAudio = (url: string | null) => {
 
         const handleError = () => {
             console.warn('⚠️ Lien audio mort ou bloqué :', url);
-            setHasError(true);
             setIsReady(false);
+            if (retriedForRef.current === songKey) {
+                setHasError(true);
+                return;
+            }
+            retriedForRef.current = songKey;
+            refreshRef.current();
         };
 
         audio.addEventListener('canplay', handleReady);
@@ -49,7 +65,11 @@ export const useBlindTestAudio = (url: string | null) => {
             audio.removeAttribute('src');
             audioRef.current = null;
         };
-    }, [url]);
+    }, [url, isLoading, version]);
+
+    useLayoutEffect(() => {
+        applyVolume(audioRef.current);
+    }, [volume, muted, url]);
 
     const playSnippet = useCallback(
         (customDurationMs: number = 1500) => {

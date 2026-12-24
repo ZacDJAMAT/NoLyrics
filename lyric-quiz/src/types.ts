@@ -81,6 +81,7 @@ export interface MultiplayerMatch {
     players: Record<string, PlayerState>;
     artists_selection: any[];
     started_at: string | null;
+    settings?: object | null;
 
     sync_round_index: number;
     sync_round_status: 'playing' | 'transition';

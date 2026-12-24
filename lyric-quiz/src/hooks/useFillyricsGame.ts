@@ -11,9 +11,10 @@ export const useFillyricsGame = (
     song: Song,
     roundIndex: number,
     currentContractTime: number,
+    intactTime: number,
     onError: (message: string) => void,
-    seed?: string,
-    difficulty?: { targetWordCount: number; thresholdPercent: number }
+    seed: string | undefined,
+    difficulty: { targetWordCount: number; thresholdPercent: number }
 ) => {
     const [frozenDifficulty] = useState(difficulty);
     const [lyricsData, setLyricsData] = useState<Word[][] | null>(null);
@@ -39,14 +40,8 @@ export const useFillyricsGame = (
     const [hasSaved, setHasSaved] = useState<boolean>(false);
     const [isTimerDisabled, setIsTimerDisabled] = useState<boolean>(false);
 
-    const targetWordCount = useMemo(
-        () => frozenDifficulty?.targetWordCount ?? Math.min(5 + Math.floor(roundIndex / 2), 15),
-        [frozenDifficulty, roundIndex]
-    );
-    const thresholdPercent = useMemo(
-        () => frozenDifficulty?.thresholdPercent ?? Math.min(20 + roundIndex * 10, 80),
-        [frozenDifficulty, roundIndex]
-    );
+    const targetWordCount = frozenDifficulty.targetWordCount;
+    const thresholdPercent = frozenDifficulty.thresholdPercent;
 
     const findNextTarget = useCallback((data: Word[][], startL: number, startW: number) => {
         for (let l = startL; l < data.length; l++) {
@@ -93,7 +88,7 @@ export const useFillyricsGame = (
                 findNextTarget(parsedLyrics, 0, -1);
 
                 setTimeLeft(currentContractTime);
-                setTotalTime(30);
+                setTotalTime(intactTime);
                 securedTimeRef.current = null;
                 setFoundWordsCount(0);
                 setBasePoints(0);
@@ -120,14 +115,11 @@ export const useFillyricsGame = (
     useEffect(() => {
         let timer: ReturnType<typeof setInterval>;
 
-        const isColdStartHelp = roundIndex === 0;
-        const tickRate = isColdStartHelp ? 1250 : 1000;
-
         if (gameStatus === 'playing' && timeLeft > 0 && !isTimerDisabled) {
-            timer = setInterval(() => setTimeLeft((prev) => prev - 1), tickRate);
+            timer = setInterval(() => setTimeLeft((prev) => prev - 1), 1000);
         }
         return () => clearInterval(timer);
-    }, [gameStatus, timeLeft, isTimerDisabled, roundIndex]);
+    }, [gameStatus, timeLeft, isTimerDisabled]);
 
     const formattedTime = useMemo(() => {
         if (isTimerDisabled || timeLeft === -1) return '∞';

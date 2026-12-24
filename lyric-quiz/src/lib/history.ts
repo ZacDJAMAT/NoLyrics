@@ -137,42 +137,63 @@ export const saveBlindTestResult = async (
     }
 };
 
+const isMissingColumnError = (error: { code?: string } | null): boolean =>
+    !!error && (error.code === '42703' || error.code === 'PGRST204');
+
 export const saveBlindTestSession = async (
     user: User | null,
     sessionId: string,
-    selection: any[]
+    selection: any[],
+    settings?: object
 ) => {
     if (!user || !selection || selection.length === 0) return;
 
     try {
-        await supabase.from('blindtest_sessions').insert([
-            {
-                session_id: sessionId,
-                user_id: user.id,
-                selected_artists: selection,
-            },
-        ]);
+        const row = {
+            session_id: sessionId,
+            user_id: user.id,
+            selected_artists: selection,
+        };
+        let { error } = await supabase
+            .from('blindtest_sessions')
+            .insert([settings ? { ...row, settings } : row]);
+        if (settings && isMissingColumnError(error)) {
+            ({ error } = await supabase.from('blindtest_sessions').insert([row]));
+        }
+        if (error) console.error('Erreur sauvegarde Session Blind Test :', error);
     } catch (error) {
         console.error('Erreur sauvegarde Session Blind Test :', error);
     }
 };
 
+interface RowsResult {
+    data: any[] | null;
+    error: { code?: string; message?: string } | null;
+}
+
 export interface RecentGame {
     id: string;
     artists: any[];
     timestamp: number;
+    settings?: unknown;
 }
 
 export const getRecentBlindTestSessions = async (user: User | null): Promise<RecentGame[]> => {
     if (!user) return [];
 
     try {
-        const { data, error } = await supabase
-            .from('blindtest_sessions')
-            .select('session_id, selected_artists, created_at')
-            .eq('user_id', user.id)
-            .order('created_at', { ascending: false })
-            .limit(30);
+        const fetchRows = async (columns: string): Promise<RowsResult> =>
+            (await supabase
+                .from('blindtest_sessions')
+                .select(columns)
+                .eq('user_id', user.id)
+                .order('created_at', { ascending: false })
+                .limit(30)) as unknown as RowsResult;
+
+        let { data, error } = await fetchRows('session_id, selected_artists, settings, created_at');
+        if (isMissingColumnError(error)) {
+            ({ data, error } = await fetchRows('session_id, selected_artists, created_at'));
+        }
 
         if (error || !data) {
             console.error('Erreur SQL récupération sessions :', error);
@@ -195,6 +216,7 @@ export const getRecentBlindTestSessions = async (user: User | null): Promise<Rec
                     id: row.session_id,
                     artists: row.selected_artists,
                     timestamp: new Date(row.created_at).getTime(),
+                    settings: row.settings,
                 });
             }
 
@@ -221,18 +243,23 @@ const isMissingTableError = (error: { code?: string; message?: string } | null):
 export const saveFillyricsSession = async (
     user: User | null,
     sessionId: string,
-    selection: any[]
+    selection: any[],
+    settings?: object
 ) => {
     if (!user || !selection || selection.length === 0) return;
 
     try {
-        const { error } = await supabase.from('fillyrics_sessions').insert([
-            {
-                session_id: sessionId,
-                user_id: user.id,
-                selected_artists: selection,
-            },
-        ]);
+        const row = {
+            session_id: sessionId,
+            user_id: user.id,
+            selected_artists: selection,
+        };
+        let { error } = await supabase
+            .from('fillyrics_sessions')
+            .insert([settings ? { ...row, settings } : row]);
+        if (settings && isMissingColumnError(error)) {
+            ({ error } = await supabase.from('fillyrics_sessions').insert([row]));
+        }
         if (error && !isMissingTableError(error)) {
             console.error('Erreur sauvegarde Session FILLyrics :', error);
         }
@@ -245,12 +272,18 @@ export const getRecentFillyricsSessions = async (user: User | null): Promise<Rec
     if (!user) return [];
 
     try {
-        const { data, error } = await supabase
-            .from('fillyrics_sessions')
-            .select('session_id, selected_artists, created_at')
-            .eq('user_id', user.id)
-            .order('created_at', { ascending: false })
-            .limit(30);
+        const fetchRows = async (columns: string): Promise<RowsResult> =>
+            (await supabase
+                .from('fillyrics_sessions')
+                .select(columns)
+                .eq('user_id', user.id)
+                .order('created_at', { ascending: false })
+                .limit(30)) as unknown as RowsResult;
+
+        let { data, error } = await fetchRows('session_id, selected_artists, settings, created_at');
+        if (isMissingColumnError(error)) {
+            ({ data, error } = await fetchRows('session_id, selected_artists, created_at'));
+        }
 
         if (error) {
             if (!isMissingTableError(error)) {
@@ -276,6 +309,7 @@ export const getRecentFillyricsSessions = async (user: User | null): Promise<Rec
                     id: row.session_id,
                     artists: row.selected_artists,
                     timestamp: new Date(row.created_at).getTime(),
+                    settings: row.settings,
                 });
             }
 

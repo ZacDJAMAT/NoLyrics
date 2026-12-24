@@ -1,8 +1,11 @@
+import { useLayoutEffect } from 'react';
 import { AnimatePresence, motion, PanInfo } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { ChevronDown, ChevronUp, Loader2, Play, Timer } from 'lucide-react';
 import { ContractIcon } from '@/components/icons/ContractIcon';
 import { Song } from '@/types';
+import { useFreshPreview } from '@/hooks/useFreshPreview';
+import { applyVolume, useVolumeStore } from '@/stores/volume';
 
 interface FillyricsPreviewProps {
     currentSong: Song;
@@ -15,6 +18,10 @@ interface FillyricsPreviewProps {
     onTriggerNext: () => void;
     onPlay: () => void;
     canSkip?: boolean;
+    nextSong?: Song | null;
+    maxContracts?: number;
+    skipsLeft?: number;
+    intactTime?: number;
 }
 
 export default function FillyricsPreview({
@@ -28,9 +35,23 @@ export default function FillyricsPreview({
     onTriggerNext,
     onPlay,
     canSkip = true,
+    nextSong,
+    maxContracts = 5,
+    skipsLeft,
+    intactTime = 30,
 }: FillyricsPreviewProps) {
+    const { url, refresh } = useFreshPreview(currentSong, nextSong);
+    const volume = useVolumeStore((s) => s.volume);
+    const muted = useVolumeStore((s) => s.muted);
+    const skipsExhausted = skipsLeft !== undefined && skipsLeft <= 0;
+
+    useLayoutEffect(() => {
+        applyVolume(audioRef.current);
+    }, [audioRef, volume, muted, url, isExtractionModalOpen]);
+
     const handleSwipeSkip = (_e: any, info: PanInfo) => {
-        if (canSkip && info.offset.y < -50 && !isExtractionModalOpen) onTriggerNext();
+        if (canSkip && !skipsExhausted && info.offset.y < -50 && !isExtractionModalOpen)
+            onTriggerNext();
     };
 
     return (
@@ -43,10 +64,10 @@ export default function FillyricsPreview({
 
             <div className="absolute top-6 z-30 flex w-full max-w-xl items-center justify-between px-6">
                 <div className="mt-2 flex gap-1.5">
-                    {[...Array(5)].map((_, i) => {
+                    {[...Array(maxContracts)].map((_, i) => {
                         const isActive = i < contracts.length;
                         const isCurrent = i === 0 && isActive;
-                        const isDamaged = isCurrent && contracts[0] < 30;
+                        const isDamaged = isCurrent && contracts[0] < intactTime;
 
                         return (
                             <div
@@ -69,8 +90,8 @@ export default function FillyricsPreview({
                 </div>
             </div>
 
-            {currentSong.preview && !isExtractionModalOpen && (
-                <audio ref={audioRef} src={currentSong.preview} autoPlay loop />
+            {url && !isExtractionModalOpen && (
+                <audio ref={audioRef} src={url} autoPlay loop onError={refresh} />
             )}
 
             <div className="z-10 mt-8 flex w-full max-w-md flex-col items-center px-4">
@@ -106,7 +127,11 @@ export default function FillyricsPreview({
                             <Button
                                 onClick={onTriggerNext}
                                 variant="ghost"
-                                disabled={(isFetchingMore && isLastRound) || isExtractionModalOpen}
+                                disabled={
+                                    (isFetchingMore && isLastRound) ||
+                                    isExtractionModalOpen ||
+                                    skipsExhausted
+                                }
                                 className="group flex h-14 w-14 items-center justify-center rounded-full border border-white/10 bg-black/40 shadow-xl backdrop-blur-md hover:bg-white/10 disabled:opacity-50"
                             >
                                 {isFetchingMore && isLastRound ? (
@@ -129,6 +154,11 @@ export default function FillyricsPreview({
                         <span className="font-texte text-center text-xs tracking-widest uppercase">
                             Swipe vers le haut
                         </span>
+                        {skipsLeft !== undefined && (
+                            <span className="font-texte mt-1 text-center text-xs text-white/60">
+                                {skipsLeft} {skipsLeft > 1 ? 'passes' : 'passe'}
+                            </span>
+                        )}
                     </motion.div>
                 )}
 

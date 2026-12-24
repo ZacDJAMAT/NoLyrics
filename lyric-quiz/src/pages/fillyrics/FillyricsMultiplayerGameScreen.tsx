@@ -7,6 +7,7 @@ import { useFillyricsMultiplayerGame } from '@/hooks/useFillyricsMultiplayerGame
 import MultiplayerEndScreen from '@/components/multiplayer/MultiplayerEndScreen';
 import FillyricsPreview from '@/features/fillyrics/FillyricsPreview';
 import FillyricsGameRound from '@/features/fillyrics/FillyricsGameRound';
+import { getDifficulty } from '@/features/fillyrics/contracts';
 
 export default function FillyricsMultiplayerGameScreen() {
     const { matchId } = useParams<{ matchId: string }>();
@@ -74,7 +75,11 @@ export default function FillyricsMultiplayerGameScreen() {
                     isFetchingMore={false}
                     isLastRound={derived.currentRoundIndex === match.playlist.length - 1}
                     isExtractionModalOpen={false}
-                    canSkip={derived.isDriver}
+                    canSkip={derived.canSkip}
+                    nextSong={derived.nextSong}
+                    maxContracts={state.rules.maxContracts}
+                    skipsLeft={derived.skipsLeft}
+                    intactTime={state.rules.intactTime}
                     onTriggerNext={actions.handleSkipPreview}
                     onPlay={actions.handleReady}
                 />
@@ -162,6 +167,10 @@ export default function FillyricsMultiplayerGameScreen() {
                 nextSong={derived.nextSong}
                 roundIndex={derived.currentRoundIndex}
                 currentContractTime={state.contracts[0]}
+                intactTime={state.rules.intactTime}
+                damagedTime={state.rules.damagedTime}
+                difficulty={getDifficulty(state.contractState.level, state.difficulty)}
+                isContractDamaged={state.contracts[0] < state.rules.intactTime}
                 seed={`${match.id}_${derived.currentRoundIndex}`}
                 onRoundEnd={actions.handleRoundEnd}
                 onSkip={actions.handleRoundSkip}

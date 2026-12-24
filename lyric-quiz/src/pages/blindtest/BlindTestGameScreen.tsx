@@ -47,7 +47,8 @@ export default function BlindTestGameScreen() {
         useBlindTestPlaylist(selection || []);
 
     const { isReady, isPlaying, playSnippet, hasError } = useBlindTestAudio(
-        currentSong?.preview || null
+        currentSong,
+        playlist[currentRoundIndex + 1] ?? null
     );
 
     const {

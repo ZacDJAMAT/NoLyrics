@@ -34,7 +34,8 @@ export const createMatch = async (
     hostUsername: string,
     playlist: Song[],
     artistsSelection: any[],
-    idPrefix: string = 'match'
+    idPrefix: string = 'match',
+    settings?: object
 ): Promise<string | null> => {
     const matchId = `${idPrefix}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
 
@@ -50,16 +51,21 @@ export const createMatch = async (
     };
 
     try {
-        const { error } = await supabase.from('multiplayer_matches').insert([
-            {
-                id: matchId,
-                host_id: hostId,
-                playlist: playlist,
-                artists_selection: artistsSelection,
-                players: initialPlayers,
-                status: 'waiting',
-            },
-        ]);
+        const row = {
+            id: matchId,
+            host_id: hostId,
+            playlist: playlist,
+            artists_selection: artistsSelection,
+            players: initialPlayers,
+            status: 'waiting',
+        };
+        let { error } = await supabase
+            .from('multiplayer_matches')
+            .insert([settings ? { ...row, settings } : row]);
+
+        if (settings && error && (error.code === '42703' || error.code === 'PGRST204')) {
+            ({ error } = await supabase.from('multiplayer_matches').insert([row]));
+        }
 
         if (error) throw error;
         return matchId;

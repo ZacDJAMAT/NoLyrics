@@ -1,8 +1,56 @@
-export const MAX_CONTRACTS = 5;
-export const CONTRACT_TIME = 30;
-export const DAMAGED_TIME = 20;
+import { FillyricsDifficulty } from '@/lib/gameSettings';
 
-const STREAK_FOR_REGAIN = 3;
+export const CHOICE_TIME = 20;
+
+export interface FillyricsRules {
+    maxContracts: number;
+    intactTime: number;
+    damagedTime: number;
+    wordsBase: number;
+    wordsMax: number;
+    thresholdBase: number;
+    thresholdMax: number;
+    regainStreak: number | null;
+    skips: number;
+}
+
+const RULES: Record<FillyricsDifficulty, FillyricsRules> = {
+    normal: {
+        maxContracts: 3,
+        intactTime: 30,
+        damagedTime: 20,
+        wordsBase: 6,
+        wordsMax: 12,
+        thresholdBase: 50,
+        thresholdMax: 80,
+        regainStreak: 4,
+        skips: 5,
+    },
+    hard: {
+        maxContracts: 3,
+        intactTime: 25,
+        damagedTime: 18,
+        wordsBase: 8,
+        wordsMax: 12,
+        thresholdBase: 60,
+        thresholdMax: 90,
+        regainStreak: 5,
+        skips: 3,
+    },
+    expert: {
+        maxContracts: 2,
+        intactTime: 20,
+        damagedTime: 15,
+        wordsBase: 10,
+        wordsMax: 12,
+        thresholdBase: 70,
+        thresholdMax: 90,
+        regainStreak: null,
+        skips: 1,
+    },
+};
+
+export const getRules = (difficulty: FillyricsDifficulty): FillyricsRules => RULES[difficulty];
 
 export interface ContractState {
     contracts: number[];
@@ -12,35 +60,57 @@ export interface ContractState {
 
 export type RoundOutcome = 'kept' | 'repaired' | 'damaged' | 'lost' | 'regained';
 
-export const createContractState = (): ContractState => ({
-    contracts: Array.from({ length: MAX_CONTRACTS }, () => CONTRACT_TIME),
-    streak: 0,
-    level: 0,
-});
+export const createContractState = (difficulty: FillyricsDifficulty): ContractState => {
+    const rules = getRules(difficulty);
+    return {
+        contracts: Array.from({ length: rules.maxContracts }, () => rules.intactTime),
+        streak: 0,
+        level: 0,
+    };
+};
 
-export const isNearMiss = (scorePercent: number, thresholdPercent: number): boolean =>
-    scorePercent >= thresholdPercent / 2;
+export const getDifficulty = (level: number, difficulty: FillyricsDifficulty) => {
+    const rules = getRules(difficulty);
+    return {
+        targetWordCount: Math.min(rules.wordsBase + Math.floor(level / 2), rules.wordsMax),
+        thresholdPercent: Math.min(rules.thresholdBase + 5 * level, rules.thresholdMax),
+    };
+};
 
-export const getDifficulty = (level: number) => ({
-    targetWordCount: Math.min(5 + Math.floor(level / 2), 12),
-    thresholdPercent: Math.min(30 + 5 * level, 75),
-});
+const wordsNeeded = (totalWords: number, thresholdPercent: number): number => {
+    for (let n = 0; n <= totalWords; n++) {
+        if (Math.round((n / totalWords) * 100) >= thresholdPercent) return n;
+    }
+    return totalWords + 1;
+};
+
+export const isNearMiss = (
+    foundWords: number,
+    totalWords: number,
+    thresholdPercent: number
+): boolean => {
+    if (totalWords <= 0 || foundWords < 1) return false;
+    const needed = wordsNeeded(totalWords, thresholdPercent);
+    return foundWords < needed && foundWords >= Math.ceil(needed * 0.6);
+};
 
 export const applyRoundResult = (
     s: ContractState,
-    r: { won: boolean; foundWords: number; totalWords: number; thresholdPercent: number }
+    r: { won: boolean; foundWords: number; totalWords: number; thresholdPercent: number },
+    difficulty: FillyricsDifficulty
 ): { state: ContractState; outcome: RoundOutcome } => {
+    const rules = getRules(difficulty);
     const [head, ...rest] = s.contracts;
-    const wasDamaged = head !== undefined && head < CONTRACT_TIME;
+    const wasDamaged = head !== undefined && head < rules.intactTime;
 
     if (r.won) {
         const perfect = r.totalWords > 0 && r.foundWords >= r.totalWords;
         let streak = s.streak + (perfect ? 2 : 1);
-        const contracts = [CONTRACT_TIME, ...rest];
+        const contracts = [rules.intactTime, ...rest];
         let outcome: RoundOutcome = wasDamaged ? 'repaired' : 'kept';
-        if (streak >= STREAK_FOR_REGAIN) {
-            if (contracts.length < MAX_CONTRACTS) {
-                contracts.push(CONTRACT_TIME);
+        if (rules.regainStreak !== null && streak >= rules.regainStreak) {
+            if (contracts.length < rules.maxContracts) {
+                contracts.push(rules.intactTime);
                 outcome = 'regained';
             }
             streak = 0;
@@ -48,20 +118,15 @@ export const applyRoundResult = (
         return { state: { contracts, streak, level: s.level + 1 }, outcome };
     }
 
-    const scorePercent = r.totalWords > 0 ? (r.foundWords / r.totalWords) * 100 : 0;
-    if (!wasDamaged && r.foundWords >= 1 && isNearMiss(scorePercent, r.thresholdPercent)) {
+    if (!wasDamaged && isNearMiss(r.foundWords, r.totalWords, r.thresholdPercent)) {
         return {
-            state: {
-                contracts: [DAMAGED_TIME, ...rest],
-                streak: 0,
-                level: Math.max(0, s.level - 1),
-            },
+            state: { contracts: [rules.damagedTime, ...rest], streak: 0, level: s.level },
             outcome: 'damaged',
         };
     }
 
     return {
-        state: { contracts: rest, streak: 0, level: Math.max(0, s.level - 2) },
+        state: { contracts: rest, streak: 0, level: Math.max(0, s.level - 1) },
         outcome: 'lost',
     };
 };

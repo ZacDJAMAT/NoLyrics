@@ -1,14 +1,16 @@
 import { fetchLyrics, getArtistTopTracks } from '@/utils/api';
 import { Song } from '@/types';
 
-const ONLINE_SONG_COUNT = 15;
-
 export const buildFillyricsOnlinePlaylist = async (
-    artistIds: (string | number)[]
+    artistIds: (string | number)[],
+    songCount: number = 10
 ): Promise<Song[]> => {
     const tracksArrays = await Promise.all(artistIds.map((id) => getArtistTopTracks(id, 50)));
+    const ownTracks = tracksArrays.flatMap((tracks, i) =>
+        tracks.filter((t) => t.artist.id.toString() === artistIds[i].toString())
+    );
     const seen = new Set<string>();
-    const tracks = tracksArrays.flat().filter((t) => {
+    const tracks = ownTracks.filter((t) => {
         const key = t.id.toString();
         if (seen.has(key)) return false;
         seen.add(key);
@@ -18,7 +20,7 @@ export const buildFillyricsOnlinePlaylist = async (
 
     const songs: Song[] = [];
     for (const track of tracks) {
-        if (songs.length >= ONLINE_SONG_COUNT) break;
+        if (songs.length >= songCount) break;
         try {
             const lyrics = await fetchLyrics(track.artist.name, track.title);
             if (lyrics && lyrics.trim().length > 50) {

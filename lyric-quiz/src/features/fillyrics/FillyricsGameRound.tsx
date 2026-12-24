@@ -16,9 +16,11 @@ interface FillyricsGameRoundProps {
     sessionId: string;
     roundIndex: number;
     currentContractTime: number;
+    intactTime: number;
+    damagedTime: number;
     seed?: string;
-    difficulty?: { targetWordCount: number; thresholdPercent: number };
-    isContractDamaged?: boolean;
+    difficulty: { targetWordCount: number; thresholdPercent: number };
+    isContractDamaged: boolean;
 
     onSkip: () => void;
     onRoundEnd: (
@@ -36,6 +38,8 @@ export default function FillyricsGameRound({
     onRoundEnd,
     onSkip,
     currentContractTime,
+    intactTime,
+    damagedTime,
     seed,
     difficulty,
     isContractDamaged,
@@ -72,7 +76,7 @@ export default function FillyricsGameRound({
         foundWordsCount,
         totalWords,
         savedContractTime,
-    } = useFillyricsGame(sessionId, song, roundIndex, currentContractTime, handleError, seed, difficulty);
+    } = useFillyricsGame(sessionId, song, roundIndex, currentContractTime, intactTime, handleError, seed, difficulty);
 
     const handleWordClick = useCallback(
         (l: number, w: number) => {
@@ -122,13 +126,9 @@ export default function FillyricsGameRound({
     ]);
 
     const failText =
-        difficulty === undefined || isContractDamaged === undefined
-            ? 'Contrat Échoué • Vie Perdue'
-            : !isContractDamaged &&
-                foundWordsCount >= 1 &&
-                isNearMiss(scorePercentage, thresholdPercent)
-              ? 'Contrat Endommagé • -10s'
-              : 'Contrat Perdu';
+        !isContractDamaged && isNearMiss(foundWordsCount, totalWords, thresholdPercent)
+            ? `Contrat Endommagé • -${intactTime - damagedTime}s`
+            : 'Contrat Perdu';
 
     return (
         <div className="bg-background selection:bg-secondary selection:text-secondary-foreground relative flex min-h-screen flex-col overflow-clip font-sans">
@@ -183,7 +183,7 @@ export default function FillyricsGameRound({
                 <div className="mb-4 flex w-full max-w-xl flex-col items-center gap-8 px-4">
                     <ContractHUD
                         timeLeft={timeLeft}
-                        maxTime={30}
+                        maxTime={intactTime}
                         currentPercent={scorePercentage}
                         thresholdPercent={thresholdPercent}
                         isSecured={isContractSecured}
