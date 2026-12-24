@@ -4,8 +4,24 @@ import { normalizeWord, parseLyrics } from '../utils/lyricsParser.ts';
 import { GameStatus, Song, Word } from '../types.ts';
 import { useAuth } from '../contexts/AuthContext.tsx';
 import { saveGameResult } from '../lib/history.ts';
+import { AllyricsChrono } from '../lib/gameSettings.ts';
 
-export const useGame = (song: Song, onError: (message: string) => void) => {
+const FAST_CHRONO_FACTOR = 0.65;
+
+const computeTime = (song: Song, totalWords: number, chrono: AllyricsChrono): number => {
+    const audioDuration = song.duration || 180;
+    const baseTime = audioDuration + totalWords * 1.65;
+    const MAX_TIME = 3600;
+    const calculatedTime = Math.floor(MAX_TIME * (1 - Math.exp(-baseTime / MAX_TIME)));
+    if (chrono === 'none') return -1;
+    return chrono === 'fast' ? Math.floor(calculatedTime * FAST_CHRONO_FACTOR) : calculatedTime;
+};
+
+export const useGame = (
+    song: Song,
+    onError: (message: string) => void,
+    chrono: AllyricsChrono = 'normal'
+) => {
     const [lyricsData, setLyricsData] = useState<Word[][] | null>(null);
     const [totalWords, setTotalWords] = useState<number>(0);
     const [isFetchingLyrics, setIsFetchingLyrics] = useState<boolean>(true);
@@ -20,7 +36,7 @@ export const useGame = (song: Song, onError: (message: string) => void) => {
     const { user } = useAuth();
     const [hasSaved, setHasSaved] = useState<boolean>(false);
     const [hasUsedHint, setHasUsedHint] = useState<boolean>(false);
-    const [isTimerDisabled, setIsTimerDisabled] = useState<boolean>(false);
+    const [isTimerDisabled, setIsTimerDisabled] = useState<boolean>(chrono === 'none');
 
     useEffect(() => {
         const initGame = async () => {
@@ -40,13 +56,8 @@ export const useGame = (song: Song, onError: (message: string) => void) => {
                 setLyricsData(parsedLyrics);
                 setTotalWords(totalWords);
 
-                const audioDuration = song.duration || 180;
-                const baseTime = audioDuration + totalWords * 1.65;
-
-                const MAX_TIME = 3600;
-                const calculatedTime = Math.floor(MAX_TIME * (1 - Math.exp(-baseTime / MAX_TIME)));
-
-                setTimeLeft(calculatedTime);
+                setIsTimerDisabled(chrono === 'none');
+                setTimeLeft(computeTime(song, totalWords, chrono));
                 setFoundWordsCount(0);
                 setCurrentInput('');
                 setGameStatus('ready');
@@ -58,7 +69,7 @@ export const useGame = (song: Song, onError: (message: string) => void) => {
         };
 
         initGame();
-    }, [song, onError]);
+    }, [song, onError, chrono]);
 
     useEffect(() => {
         let timer: ReturnType<typeof setInterval>;
@@ -224,17 +235,12 @@ export const useGame = (song: Song, onError: (message: string) => void) => {
         setLastFoundWord(null);
         setHasSaved(false);
         setHasUsedHint(false);
-        setIsTimerDisabled(false);
+        setIsTimerDisabled(chrono === 'none');
 
-        const audioDuration = song.duration || 180;
-        const baseTime = audioDuration + totalWords * 1.65;
-        const MAX_TIME = 3600;
-        const calculatedTime = Math.floor(MAX_TIME * (1 - Math.exp(-baseTime / MAX_TIME)));
-
-        setTimeLeft(calculatedTime);
+        setTimeLeft(computeTime(song, totalWords, chrono));
 
         setGameStatus('ready');
-    }, [lyricsData, song, totalWords]);
+    }, [lyricsData, song, totalWords, chrono]);
 
     const disableTimer = useCallback(() => {
         setIsTimerDisabled(true);

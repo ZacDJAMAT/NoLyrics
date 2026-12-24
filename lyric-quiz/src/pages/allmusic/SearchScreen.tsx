@@ -7,10 +7,13 @@ import { Button } from '../../components/ui/button';
 import { ArrowLeft } from 'lucide-react';
 import UserMenuButton from '../../components/layout/UserMenuButton';
 import { supabase } from '../../lib/supabase';
+import OptionGroup from '../../components/lobby/OptionGroup';
+import { AllyricsChrono, CHRONO_LABELS } from '../../lib/gameSettings';
 
 export default function SearchScreen() {
     const navigate = useNavigate();
     const { modeId } = useParams();
+    const [chrono, setChrono] = useState<AllyricsChrono>('normal');
     const [bestScores, setBestScores] = useState<Record<string, number>>({});
 
     const handleDisplayedItemsChange = async (items: any[]) => {
@@ -69,6 +72,18 @@ export default function SearchScreen() {
             <h1 className="font-titre titre-neon-primary mt-12 mb-2 text-center text-5xl tracking-widest drop-shadow-[0_0_20px_rgba(232,28,255,0.4)] sm:text-6xl md:mb-4 md:text-8xl">
                 ALLyrics
             </h1>
+
+            <div className="mt-4">
+                <OptionGroup
+                    label="Chrono"
+                    value={chrono}
+                    options={(Object.keys(CHRONO_LABELS) as AllyricsChrono[]).map((c) => ({
+                        value: c,
+                        label: CHRONO_LABELS[c],
+                    }))}
+                    onChange={setChrono}
+                />
+            </div>
         </div>
     );
 
@@ -84,7 +99,9 @@ export default function SearchScreen() {
                         key={`nallmusic-${song.id}`}
                         song={song as Song}
                         onClick={(s) =>
-                            navigate(`/mode/${modeId}/solo/play/${s.id}`, { state: { song: s } })
+                            navigate(`/mode/${modeId}/solo/play/${s.id}`, {
+                                state: { song: s, chrono },
+                            })
                         }
                         bestScore={bestScores[song.id.toString()]}
                         isFavorite={isFavorite}

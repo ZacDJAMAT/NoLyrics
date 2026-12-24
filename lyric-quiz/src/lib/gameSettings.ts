@@ -10,7 +10,10 @@ export interface BlindTestSettings {
     answerTime: 15 | 20 | 30;
 }
 
-export const DEFAULT_FILLYRICS_SETTINGS: FillyricsSettings = { difficulty: 'normal', songCount: 10 };
+export const DEFAULT_FILLYRICS_SETTINGS: FillyricsSettings = {
+    difficulty: 'normal',
+    songCount: 10,
+};
 export const DEFAULT_BLINDTEST_SETTINGS: BlindTestSettings = { songCount: 20, answerTime: 20 };
 
 export const DIFFICULTY_LABELS: Record<FillyricsDifficulty, string> = {
@@ -41,6 +44,27 @@ export const parseBlindTestSettings = (raw: unknown): BlindTestSettings => {
     const r = asRecord(raw);
     return {
         songCount: pick(r.songCount, [10, 20, 30] as const, DEFAULT_BLINDTEST_SETTINGS.songCount),
-        answerTime: pick(r.answerTime, [15, 20, 30] as const, DEFAULT_BLINDTEST_SETTINGS.answerTime),
+        answerTime: pick(
+            r.answerTime,
+            [15, 20, 30] as const,
+            DEFAULT_BLINDTEST_SETTINGS.answerTime
+        ),
     };
 };
+
+export const describeFillyricsSettings = (s: FillyricsSettings): string =>
+    `${DIFFICULTY_LABELS[s.difficulty]} · ${s.songCount} titres en ligne`;
+
+export const describeBlindTestSettings = (s: BlindTestSettings): string =>
+    `${s.songCount} titres · ${s.answerTime} s`;
+
+export type AllyricsChrono = 'normal' | 'fast' | 'none';
+
+export const CHRONO_LABELS: Record<AllyricsChrono, string> = {
+    normal: 'Normal',
+    fast: 'Rapide',
+    none: 'Sans limite',
+};
+
+export const parseAllyricsChrono = (raw: unknown): AllyricsChrono =>
+    raw === 'fast' || raw === 'none' ? raw : 'normal';

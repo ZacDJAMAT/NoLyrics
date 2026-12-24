@@ -1,16 +1,22 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { AlertCircle, ArrowLeft, Clock, Loader2, Play, Sparkles, Users, X } from 'lucide-react';
+import { AlertCircle, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/lib/supabase';
 import { createMatch } from '@/lib/multiplayer';
 import { buildFillyricsOnlinePlaylist } from '@/lib/fillyricsOnline';
 import { getRecentFillyricsSessions, RecentGame } from '@/lib/history';
-import SharedSearch from '@/components/shared/SharedSearch';
-import ArtistCard from '@/components/shared/ArtistCard';
-import { Artist } from '@/types';
-import { Button } from '@/components/ui/button';
-import UserMenuButton from '@/components/layout/UserMenuButton';
+import {
+    DEFAULT_FILLYRICS_SETTINGS,
+    describeFillyricsSettings,
+    DIFFICULTY_LABELS,
+    FillyricsDifficulty,
+    FillyricsSettings,
+    parseFillyricsSettings,
+} from '@/lib/gameSettings';
+import { getDifficulty, getRules } from '@/features/fillyrics/contracts';
+import ArtistLobby, { SelectionItem } from '@/components/lobby/ArtistLobby';
+import OptionGroup from '@/components/lobby/OptionGroup';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useFavorites } from '@/hooks/useFavorites';
 import {
@@ -24,21 +30,31 @@ import {
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 
-export interface SelectionItem {
-    id: string;
-    type: 'artist';
-    name: string;
-    image: string;
-    data: Artist;
-}
+export type { SelectionItem };
 
-const MAX_ITEMS = 10;
+const describeRules = (difficulty: FillyricsDifficulty): string => {
+    const rules = getRules(difficulty);
+    const first = getDifficulty(0, difficulty);
+    const last = getDifficulty(Number.MAX_SAFE_INTEGER, difficulty);
+    const regain =
+        rules.regainStreak === null
+            ? 'un contrat perdu ne revient jamais'
+            : `un contrat regagné tous les ${rules.regainStreak} points de série`;
+    return [
+        `${rules.maxContracts} contrats`,
+        `${rules.intactTime} s par manche (${rules.damagedTime} s si abîmé)`,
+        `manche 1 : ${first.targetWordCount} mots à ${first.thresholdPercent} %`,
+        `jusqu'à ${last.targetWordCount} mots à ${last.thresholdPercent} %`,
+        regain,
+        `${rules.skips} passe${rules.skips > 1 ? 's' : ''} par choix de chanson`,
+    ].join(' · ');
+};
 
 export default function FillyricsLobbyScreen() {
     const navigate = useNavigate();
     const location = useLocation();
     const { user } = useAuth();
-    const [selection, setSelection] = useState<SelectionItem[]>([]);
+    const [settings, setSettings] = useState<FillyricsSettings>(DEFAULT_FILLYRICS_SETTINGS);
 
     const [recentGames, setRecentGames] = useState<RecentGame[]>([]);
     const [isLoadingRecent, setIsLoadingRecent] = useState(true);
@@ -49,11 +65,17 @@ export default function FillyricsLobbyScreen() {
     const favoriteArtistsCount = favorites.filter((f) => f.item_type === 'artist').length;
     const [isFavModalOpen, setIsFavModalOpen] = useState(false);
 
-    const handleCreateOnline = async (finalSelection: SelectionItem[]) => {
+    const handleCreateOnline = async (
+        finalSelection: SelectionItem[],
+        matchSettings: FillyricsSettings
+    ) => {
         if (!user || finalSelection.length === 0) return;
         setIsCreatingMatch(true);
         try {
-            const songs = await buildFillyricsOnlinePlaylist(finalSelection.map((s) => s.data.id));
+            const songs = await buildFillyricsOnlinePlaylist(
+                finalSelection.map((s) => s.data.id),
+                matchSettings.songCount
+            );
             if (songs.length === 0) {
                 alert('Aucune parole disponible pour ces artistes.');
                 return;
@@ -74,7 +96,8 @@ export default function FillyricsLobbyScreen() {
                 hostUsername,
                 songs,
                 finalSelection,
-                'fill'
+                'fill',
+                matchSettings
             );
             if (matchId) navigate(`/mode/fillyrics/multi/${matchId}`);
             else alert('Erreur lors de la création du match.');
@@ -109,27 +132,10 @@ export default function FillyricsLobbyScreen() {
         return () => clearTimeout(timer);
     }, [errorMessage]);
 
-    const toggleSelection = (item: Artist) => {
-        const itemId = item.id.toString();
-        const exists = selection.find((s) => s.id === itemId);
-
-        if (exists) {
-            setSelection((prev) => prev.filter((s) => s.id !== itemId));
-        } else {
-            if (selection.length >= MAX_ITEMS) return;
-            const newItem: SelectionItem = {
-                id: itemId,
-                type: 'artist',
-                name: item.name,
-                image: item.picture_xl,
-                data: item,
-            };
-            setSelection((prev) => [newItem, ...prev]);
-        }
-    };
-
-    const handleStartGame = (finalSelection: SelectionItem[]) => {
-        navigate('/mode/fillyrics/play', { state: { selection: finalSelection } });
+    const handleStartGame = (finalSelection: SelectionItem[], gameSettings: FillyricsSettings) => {
+        navigate('/mode/fillyrics/play', {
+            state: { selection: finalSelection, settings: gameSettings },
+        });
     };
 
     const handleLaunchPourToi = () => {
@@ -137,7 +143,7 @@ export default function FillyricsLobbyScreen() {
         if (favoriteArtistsCount < 5) {
             setIsFavModalOpen(true);
         } else {
-            handleStartGame([]);
+            handleStartGame([], settings);
         }
     };
 
@@ -184,7 +190,49 @@ export default function FillyricsLobbyScreen() {
     );
 
     return (
-        <div className="bg-background text-foreground min-h-screen p-6 pb-48">
+        <ArtistLobby<FillyricsSettings>
+            title="FILLyrics"
+            cardKeyPrefix="fill"
+            recentGames={recentGames}
+            isLoadingRecent={isLoadingRecent}
+            parseSettings={parseFillyricsSettings}
+            describeSettings={describeFillyricsSettings}
+            onSolo={(sel, s) => handleStartGame(sel, s ?? settings)}
+            onOnline={(sel, s) => handleCreateOnline(sel, s ?? settings)}
+            isCreatingMatch={isCreatingMatch}
+            onPourToi={handleLaunchPourToi}
+            options={
+                <div className="flex flex-col gap-4">
+                    <div className="flex flex-col items-center justify-center gap-6 md:flex-row md:items-start md:justify-start md:gap-12">
+                        <OptionGroup
+                            label="Difficulté"
+                            value={settings.difficulty}
+                            options={(Object.keys(DIFFICULTY_LABELS) as FillyricsDifficulty[]).map(
+                                (d) => ({ value: d, label: DIFFICULTY_LABELS[d] })
+                            )}
+                            onChange={(difficulty) =>
+                                setSettings((prev) => ({ ...prev, difficulty }))
+                            }
+                        />
+                        <OptionGroup
+                            label="Titres (en ligne uniquement)"
+                            hint="Ne limite pas le solo."
+                            value={settings.songCount}
+                            options={[5, 10, 15].map((n) => ({ value: n, label: String(n) }))}
+                            onChange={(songCount) =>
+                                setSettings((prev) => ({
+                                    ...prev,
+                                    songCount: songCount as FillyricsSettings['songCount'],
+                                }))
+                            }
+                        />
+                    </div>
+                    <p className="font-texte text-center text-sm text-white/60 md:text-left">
+                        {describeRules(settings.difficulty)}
+                    </p>
+                </div>
+            }
+        >
             {renderFavoritesModal()}
             <AnimatePresence>
                 {errorMessage && (
@@ -209,155 +257,6 @@ export default function FillyricsLobbyScreen() {
                     </motion.div>
                 )}
             </AnimatePresence>
-
-            <header className="border-border relative mb-8 flex flex-col items-center border-b pb-8">
-                <div className="absolute top-0 left-0 z-20">
-                    <Button
-                        variant="back"
-                        onClick={() => navigate('/')}
-                        className="font-texte px-2 text-base md:px-3 md:text-lg"
-                    >
-                        <ArrowLeft className="h-5 w-5 md:mr-1" />
-                        <span className="hidden sm:inline">Retour au Hub</span>
-                    </Button>
-                </div>
-                <div className="absolute top-0 right-0 z-20">
-                    <UserMenuButton />
-                </div>
-
-                <h1 className="font-titre titre-neon-primary mt-12 mb-2 text-center text-5xl tracking-widest drop-shadow-[0_0_20px_rgba(232,28,255,0.4)] sm:text-6xl md:mb-4 md:text-8xl">
-                    FILLyrics
-                </h1>
-            </header>
-
-            {isLoadingRecent ? (
-                <div className="mb-12 flex h-32 items-center justify-center">
-                    <Loader2 className="h-8 w-8 animate-spin text-white/30" />
-                </div>
-            ) : (
-                recentGames.length > 0 && (
-                    <div className="animate-in fade-in slide-in-from-top-4 mx-auto mb-12 w-full max-w-7xl duration-500">
-                        <div className="mb-2 flex items-center justify-center gap-2 pl-2 md:justify-start">
-                            <Clock className="h-5 w-5 text-white/50" />
-                            <h2 className="font-titre text-xl tracking-widest text-white/50 uppercase">
-                                Rejouer une sélection
-                            </h2>
-                        </div>
-
-                        <div className="flex snap-x items-start gap-4 overflow-x-auto pb-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                            {recentGames.map((game: RecentGame) => (
-                                <div
-                                    key={game.id}
-                                    className="flex max-w-[320px] min-w-[320px] shrink-0 snap-start flex-col items-center rounded-3xl border border-white/10 bg-white/5 p-5 transition-colors hover:bg-white/10"
-                                >
-                                    <div className="mb-6 grid w-full grid-cols-5 justify-items-center gap-2">
-                                        {game.artists.map((artist) => (
-                                            <img
-                                                key={artist.id}
-                                                src={artist.image}
-                                                alt={artist.name}
-                                                title={artist.name}
-                                                className="h-12 w-12 rounded-full border-2 border-black object-cover shadow-lg transition-transform hover:scale-110"
-                                            />
-                                        ))}
-                                    </div>
-
-                                    <div className="flex w-full gap-2">
-                                        <Button
-                                            variant="secondary"
-                                            className="font-texte flex-1 rounded-full transition-transform hover:scale-105"
-                                            onClick={() => handleStartGame(game.artists)}
-                                        >
-                                            <Play className="mr-2 h-4 w-4" fill="currentColor" />{' '}
-                                            Solo
-                                        </Button>
-
-                                        <Button
-                                            onClick={() => handleCreateOnline(game.artists)}
-                                            disabled={isCreatingMatch}
-                                            className="font-texte bg-secondary text-secondary-foreground hover:bg-secondary/80 flex-1 rounded-full transition-transform hover:scale-105"
-                                        >
-                                            {isCreatingMatch ? (
-                                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                            ) : (
-                                                <Users className="mr-2 h-4 w-4" />
-                                            )}
-                                            En ligne
-                                        </Button>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                )
-            )}
-
-            <SharedSearch
-                allowedTabs={['artists']}
-                defaultTab="artists"
-                renderArtistCard={(artist, isFavorite, onToggleFav) => (
-                    <ArtistCard
-                        key={`fill-artist-${artist.id}`}
-                        artist={artist}
-                        onClick={(a) => toggleSelection(a)}
-                        isFavorite={isFavorite}
-                        onToggleFavorite={onToggleFav}
-                        isSelected={selection.some((s) => s.id === artist.id.toString())}
-                    />
-                )}
-            />
-
-            <div className="animate-in slide-in-from-bottom-10 fixed bottom-8 left-1/2 z-50 flex max-w-[95vw] -translate-x-1/2 items-center gap-4">
-                {selection.length === 0 ? (
-                    <Button
-                        onClick={handleLaunchPourToi}
-                        variant="secondary"
-                        className="font-titre rounded-full px-8 py-6 text-xl transition-all hover:scale-105"
-                    >
-                        <Sparkles className="mr-2 h-6 w-6" />
-                        POUR TOI
-                    </Button>
-                ) : (
-                    <>
-                        <div className="flex max-w-[40vw] items-center -space-x-2 overflow-x-auto rounded-full border border-white/10 bg-black/60 p-2 backdrop-blur-xl [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                            {selection.map((item) => (
-                                <img
-                                    key={item.id}
-                                    src={item.image}
-                                    alt={item.name}
-                                    title={`Retirer ${item.name}`}
-                                    onClick={() => toggleSelection(item.data)}
-                                    className="hover:border-destructive h-10 w-10 shrink-0 cursor-pointer rounded-full border-2 border-black object-cover transition-all hover:scale-110 hover:opacity-70"
-                                />
-                            ))}
-                        </div>
-
-                        <Button
-                            onClick={() => handleStartGame(selection)}
-                            variant="secondary"
-                            className="font-titre rounded-full px-6 py-6 text-xl transition-all hover:scale-105"
-                        >
-                            <Play className="mr-2 h-6 w-6" fill="currentColor" />
-                            SOLO ({selection.length})
-                        </Button>
-
-                        {user && (
-                            <Button
-                                onClick={() => handleCreateOnline(selection)}
-                                disabled={isCreatingMatch}
-                                className="bg-secondary hover:bg-secondary/80 text-secondary-foreground font-titre rounded-full px-8 py-6 text-xl shadow-[0_0_30px_rgba(64,201,255,0.5)] transition-all hover:scale-105"
-                            >
-                                {isCreatingMatch ? (
-                                    <Loader2 className="mr-2 h-6 w-6 animate-spin" />
-                                ) : (
-                                    <Users className="mr-2 h-6 w-6" />
-                                )}
-                                EN LIGNE
-                            </Button>
-                        )}
-                    </>
-                )}
-            </div>
-        </div>
+        </ArtistLobby>
     );
 }

@@ -1,5 +1,5 @@
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
     ArrowLeft,
@@ -19,11 +19,16 @@ import { useBlindTestPlaylist } from '@/hooks/useBlindTestPlaylist';
 import { useBlindTestGame } from '@/hooks/useBlindTestGame';
 import SharedSearch from '@/components/shared/SharedSearch';
 import { Song } from '@/types';
+import { parseBlindTestSettings } from '@/lib/gameSettings';
 
 export default function BlindTestGameScreen() {
     const location = useLocation();
     const navigate = useNavigate();
     const selection = location.state?.selection;
+    const settings = useMemo(
+        () => parseBlindTestSettings(location.state?.settings),
+        [location.state?.settings]
+    );
     const [showEndScreen, setShowEndScreen] = useState(false);
     const { user } = useAuth();
 
@@ -37,14 +42,14 @@ export default function BlindTestGameScreen() {
     useEffect(() => {
         if (!hasSavedSession.current && selection && selection.length > 0) {
             hasSavedSession.current = true;
-            saveBlindTestSession(user, sessionId, selection);
+            saveBlindTestSession(user, sessionId, selection, settings);
         }
-    }, [user, sessionId, selection]);
+    }, [user, sessionId, selection, settings]);
 
     const hasAutoPlayed = useRef(false);
 
     const { playlist, currentSong, isLoading, error, nextRound, currentRoundIndex } =
-        useBlindTestPlaylist(selection || []);
+        useBlindTestPlaylist(selection || [], settings.songCount);
 
     const { isReady, isPlaying, playSnippet, hasError } = useBlindTestAudio(
         currentSong,
@@ -62,7 +67,7 @@ export default function BlindTestGameScreen() {
         submitGuess,
         resetRound,
         isGameOver,
-    } = useBlindTestGame();
+    } = useBlindTestGame(undefined, settings.answerTime);
 
     const handleHintClick = () => {
         useHint();
@@ -79,16 +84,17 @@ export default function BlindTestGameScreen() {
         submitGuess(isCorrect);
     };
 
+    const isLastSong = currentRoundIndex >= playlist.length - 1;
+
     const handleNextRound = () => {
+        if (isGameOver || isLastSong) {
+            setShowEndScreen(true);
+            return;
+        }
         hasSavedRound.current = false;
         hasAutoPlayed.current = false;
         resetRound();
-
-        if (!isGameOver) {
-            nextRound();
-        } else {
-            setShowEndScreen(true);
-        }
+        nextRound();
     };
 
     useEffect(() => {
@@ -396,7 +402,7 @@ export default function BlindTestGameScreen() {
                             onClick={handleNextRound}
                             className={`font-texte h-14 w-full rounded-full text-lg shadow-lg transition-all hover:scale-105 ${isGameOver ? 'bg-destructive hover:bg-destructive/80 text-white' : 'bg-white text-black hover:bg-white/80'}`}
                         >
-                            {isGameOver ? 'Voir le score final' : 'Piste Suivante'}{' '}
+                            {isGameOver || isLastSong ? 'Voir le score final' : 'Piste Suivante'}{' '}
                             <SkipForward className="ml-2 h-5 w-5" />
                         </Button>
                     </div>

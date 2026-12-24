@@ -1,8 +1,20 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/lib/supabase';
-import { joinMatch, startMatch, subscribeToMatch } from '@/lib/multiplayer';
+import {
+    abandonMatch,
+    getRoundDriverId,
+    joinMatch,
+    startMatch,
+    subscribeToMatch,
+} from '@/lib/multiplayer';
+import {
+    describeBlindTestSettings,
+    describeFillyricsSettings,
+    parseBlindTestSettings,
+    parseFillyricsSettings,
+} from '@/lib/gameSettings';
 import { MultiplayerMatch, PlayerState } from '@/types';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Check, Copy, Loader2, Play, User as UserIcon, Users } from 'lucide-react';
@@ -56,7 +68,17 @@ export default function MultiplayerLobbyScreen() {
         if (!matchId) return;
 
         const unsubscribe = subscribeToMatch(matchId, (updatedMatch) => {
-            setMatch(updatedMatch);
+            setMatch((prev) =>
+                prev
+                    ? {
+                          ...prev,
+                          ...updatedMatch,
+                          playlist: prev.playlist ?? updatedMatch.playlist,
+                          artists_selection:
+                              updatedMatch.artists_selection || prev.artists_selection,
+                      }
+                    : updatedMatch
+            );
 
             if (updatedMatch.status === 'playing') {
                 navigate(`${basePath}/multi/${matchId}/play`);
@@ -65,6 +87,34 @@ export default function MultiplayerLobbyScreen() {
 
         return () => unsubscribe();
     }, [matchId, navigate, basePath]);
+
+    const hasJoinedNow = !!(
+        user &&
+        match?.players[user.id] &&
+        !match.players[user.id].has_abandoned
+    );
+
+    useEffect(() => {
+        if (!matchId || !user || !hasJoinedNow) return;
+        const handleUnload = () => {
+            abandonMatch(matchId, user.id);
+        };
+        window.addEventListener('unload', handleUnload);
+        return () => window.removeEventListener('unload', handleUnload);
+    }, [matchId, user, hasJoinedNow]);
+
+    const handleLeave = async () => {
+        if (matchId && user && hasJoinedNow) await abandonMatch(matchId, user.id);
+        navigate(basePath);
+    };
+
+    const settingsLabel = useMemo(
+        () =>
+            isFill
+                ? describeFillyricsSettings(parseFillyricsSettings(match?.settings))
+                : describeBlindTestSettings(parseBlindTestSettings(match?.settings)),
+        [isFill, match?.settings]
+    );
 
     const handleCopyLink = () => {
         const inviteLink = window.location.href;
@@ -97,7 +147,7 @@ export default function MultiplayerLobbyScreen() {
     const handleStartGame = async () => {
         if (!matchId) return;
         if (isFill) await startMatch(matchId, 20, 'transition');
-        else await startMatch(matchId, 25);
+        else await startMatch(matchId, parseBlindTestSettings(match?.settings).answerTime);
     };
 
     if (isLoading || !match) {
@@ -108,15 +158,23 @@ export default function MultiplayerLobbyScreen() {
         );
     }
 
-    const isHost = user?.id === match.host_id;
-    const hasJoined = user ? !!match.players[user.id] : false;
-    const playersList = Object.values(match.players) as PlayerState[];
+    const driverId = getRoundDriverId(match);
+    const canStart = !!user && user.id === driverId;
+    const hasJoined = hasJoinedNow;
+    const playersList = (Object.values(match.players) as PlayerState[]).filter(
+        (p) => !p.has_abandoned
+    );
+    const artists = (match.artists_selection ?? []) as {
+        id: string;
+        name: string;
+        image: string;
+    }[];
 
     return (
         <div className="bg-background text-foreground relative flex min-h-screen flex-col items-center p-6 pt-24">
             <Button
                 variant="ghost"
-                onClick={() => navigate(basePath)}
+                onClick={handleLeave}
                 className="font-texte absolute top-6 left-6"
             >
                 <ArrowLeft className="mr-2 h-5 w-5" /> Quitter
@@ -130,6 +188,25 @@ export default function MultiplayerLobbyScreen() {
                 <p className="font-texte mb-8 tracking-widest text-white/50 uppercase">
                     {playersList.length} Joueur{playersList.length > 1 ? 's' : ''} dans le salon
                 </p>
+
+                {artists.length > 0 && (
+                    <div className="mb-8 flex flex-col items-center gap-3">
+                        <div className="flex flex-wrap justify-center gap-2">
+                            {artists.map((artist) => (
+                                <img
+                                    key={artist.id}
+                                    src={artist.image}
+                                    alt={artist.name}
+                                    title={artist.name}
+                                    className="h-12 w-12 rounded-full border-2 border-black object-cover shadow-lg"
+                                />
+                            ))}
+                        </div>
+                        <p className="font-texte text-xs tracking-wider text-white/50 uppercase">
+                            {settingsLabel}
+                        </p>
+                    </div>
+                )}
 
                 <div className="mb-8 flex w-full max-w-md items-center gap-2 rounded-xl border border-white/10 bg-white/5 p-2">
                     <span className="flex-1 truncate pl-2 font-mono text-sm text-white/50">
@@ -150,7 +227,7 @@ export default function MultiplayerLobbyScreen() {
                             key={p.id}
                             className="relative flex flex-col items-center rounded-xl border border-white/10 bg-white/5 p-4"
                         >
-                            {p.id === match.host_id && (
+                            {p.id === driverId && (
                                 <span className="bg-secondary text-secondary-foreground absolute -top-3 rounded-full px-2 py-1 text-[10px] font-bold tracking-wider uppercase">
                                     Chef
                                 </span>
@@ -164,7 +241,7 @@ export default function MultiplayerLobbyScreen() {
                 </div>
 
                 <div className="mt-4 w-full max-w-md">
-                    {isHost ? (
+                    {canStart ? (
                         <Button
                             onClick={handleStartGame}
                             className="font-titre bg-destructive hover:bg-destructive/80 w-full rounded-full px-8 py-6 text-xl text-white shadow-[0_0_30px_rgba(255,42,95,0.5)] transition-all hover:scale-105"

@@ -90,7 +90,7 @@ export default function MultiplayerGameScreen() {
                     <Timer className="h-12 w-12 md:h-16 md:w-16" /> {state.timeLeft}s
                 </div>
                 <p className="font-texte mb-8 text-sm tracking-widest text-white/50 uppercase">
-                    Piste {derived.currentRoundIndex + 1} / {state.match.playlist.length}
+                    Piste {derived.currentRoundIndex + 1} / {derived.totalRounds}
                 </p>
 
                 <div className="relative mb-4">
@@ -144,13 +144,15 @@ export default function MultiplayerGameScreen() {
                                 maxResults={1}
                                 disableTrending={true}
                                 disablePagination={true}
-                                restrictToArtistIds={[
-                                    ...new Set(
-                                        (state.match.playlist || []).map((s: any) =>
-                                            s.artist.id.toString()
-                                        )
-                                    ),
-                                ] as string[]}
+                                restrictToArtistIds={
+                                    [
+                                        ...new Set(
+                                            (state.match.playlist || []).map((s: any) =>
+                                                s.artist.id.toString()
+                                            )
+                                        ),
+                                    ] as string[]
+                                }
                                 renderSongCard={(song) => (
                                     <div
                                         onClick={() => actions.handleGuess(song)}

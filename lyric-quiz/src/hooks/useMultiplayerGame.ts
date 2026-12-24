@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import {
@@ -17,6 +17,7 @@ import {
 import { getArtistTopTracks } from '@/utils/api';
 import { MultiplayerMatch, Song } from '@/types';
 import { useBlindTestAudio } from '@/hooks/useBlindTestAudio';
+import { parseBlindTestSettings } from '@/lib/gameSettings';
 
 export function useMultiplayerGame(matchId: string | undefined, user: any) {
     const navigate = useNavigate();
@@ -76,6 +77,9 @@ export function useMultiplayerGame(matchId: string | undefined, user: any) {
     const isPlayer = user && match ? !!match.players[user.id] : false;
     const isSpectator = !isPlayer;
     const effectiveLives = isSpectator ? 0 : lives;
+
+    const settings = useMemo(() => parseBlindTestSettings(match?.settings), [match?.settings]);
+    const totalRounds = Math.min(match?.playlist?.length ?? 0, settings.songCount);
 
     const currentRoundIndex = match?.sync_round_index || 0;
     const currentSong =
@@ -170,18 +174,23 @@ export function useMultiplayerGame(matchId: string | undefined, user: any) {
                 hasTriggeredNextRound.current !== currentRoundIndex
             ) {
                 hasTriggeredNextRound.current = currentRoundIndex;
-                if (currentRoundIndex >= match.playlist.length - 1) {
+                if (currentRoundIndex >= totalRounds - 1) {
                     finishMatch(match.id).then((ok) => {
                         if (!ok) hasTriggeredNextRound.current = -1;
                     });
                 } else {
-                    updateMatchSync(match.id, currentRoundIndex + 1, 'playing', 25).then((ok) => {
+                    updateMatchSync(
+                        match.id,
+                        currentRoundIndex + 1,
+                        'playing',
+                        settings.answerTime
+                    ).then((ok) => {
                         if (!ok) hasTriggeredNextRound.current = -1;
                     });
                 }
             }
         }
-    }, [timeLeft, isDriver, match, currentRoundIndex]);
+    }, [timeLeft, isDriver, match, currentRoundIndex, totalRounds, settings.answerTime]);
 
     const prevRoundIndex = useRef(-1);
     useEffect(() => {
@@ -233,13 +242,14 @@ export function useMultiplayerGame(matchId: string | undefined, user: any) {
 
     useEffect(() => {
         if (!match || match.status !== 'playing' || !match.started_at) return;
+        const maxMs = (totalRounds * (settings.answerTime + 5) + 120) * 1000;
         const checkTimeout = () => {
-            if (new Date().getTime() - new Date(match.started_at!).getTime() > 15 * 60 * 1000)
+            if (new Date().getTime() - new Date(match.started_at!).getTime() > maxMs)
                 forceFinishMatch(match.id);
         };
         const interval = setInterval(checkTimeout, 10000);
         return () => clearInterval(interval);
-    }, [match?.status, match?.started_at, match?.id]);
+    }, [match?.status, match?.started_at, match?.id, totalRounds, settings.answerTime]);
 
     useEffect(() => {
         if (match?.status === 'finished' && !showEndScreen) setShowEndScreen(true);
@@ -341,8 +351,10 @@ export function useMultiplayerGame(matchId: string | undefined, user: any) {
             const newMatchId = await createMatch(
                 user.id,
                 hostUsername,
-                validTracks.sort(() => Math.random() - 0.5),
-                match.artists_selection
+                validTracks.sort(() => Math.random() - 0.5).slice(0, settings.songCount),
+                match.artists_selection,
+                'match',
+                settings
             );
             if (newMatchId) {
                 await setRematchId(match.id, newMatchId);
@@ -388,6 +400,7 @@ export function useMultiplayerGame(matchId: string | undefined, user: any) {
             isSpectator,
             effectiveLives,
             currentRoundIndex,
+            totalRounds,
             currentSong,
             sortedPlayers,
             topPlayer,

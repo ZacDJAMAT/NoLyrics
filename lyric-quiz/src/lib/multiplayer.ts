@@ -91,7 +91,11 @@ export const joinMatch = async (
 
         const players = match.players as Record<string, PlayerState>;
 
-        if (players[userId]) return true;
+        if (players[userId]) {
+            if (players[userId].has_abandoned)
+                await patchPlayer(matchId, userId, { has_abandoned: false });
+            return true;
+        }
 
         const newPlayer: PlayerState = {
             id: userId,

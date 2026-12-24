@@ -18,11 +18,12 @@ import ProfileScreen from '../auth/ProfileScreen.tsx';
 import DisableTimerModal from '@/features/allmusic/modals/DisableTimerModal.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { getSongById } from '@/utils/api.ts';
+import { AllyricsChrono, parseAllyricsChrono } from '@/lib/gameSettings.ts';
 
 import StatsDashboard from '../../features/allmusic/StatsDashboard.tsx';
 import { useSongStats } from '../../hooks/useSongStats.ts';
 
-function GameContent({ song }: { song: Song }) {
+function GameContent({ song, chrono }: { song: Song; chrono: AllyricsChrono }) {
     const navigate = useNavigate();
     const { modeId } = useParams();
     const { user, loginWithGoogle } = useAuth();
@@ -70,7 +71,7 @@ function GameContent({ song }: { song: Song }) {
         getMissingWords,
         isTimerDisabled,
         disableTimer,
-    } = useGame(song, handleError);
+    } = useGame(song, handleError, chrono);
 
     const { stats: globalStats } = useSongStats(song.id.toString());
 
@@ -314,6 +315,7 @@ export default function GameScreen() {
     const navigate = useNavigate();
 
     const [song, setSong] = useState<Song | undefined>(location.state?.song);
+    const chrono = parseAllyricsChrono(location.state?.chrono);
 
     const [isLoading, setIsLoading] = useState<boolean>(!song);
 
@@ -351,5 +353,5 @@ export default function GameScreen() {
         return <Navigate to={`/mode/${modeId}/solo/search`} replace />;
     }
 
-    return <GameContent song={song} />;
+    return <GameContent song={song} chrono={chrono} />;
 }

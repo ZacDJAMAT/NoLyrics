@@ -1,99 +1,106 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, PanInfo } from 'framer-motion';
-import { CHOICE_TIME, FillyricsRules, getRules } from './contracts';
+import { CHOICE_TIME, FillyricsRules, getDifficulty, getRules } from './contracts';
 import { FillyricsDifficulty } from '@/lib/gameSettings';
 import { ArrowDownToLine, Loader2, MousePointer2, ShieldAlert, Star } from 'lucide-react';
 
-const buildSlides = (rules: FillyricsRules) => {
+const buildSlides = (rules: FillyricsRules, difficulty: FillyricsDifficulty) => {
+    const first = getDifficulty(0, difficulty);
     const skipsText = `${rules.skips} ${rules.skips > 1 ? 'passes' : 'passe'} maximum`;
     return [
-    {
-        id: 'cible',
-        title: 'LA CIBLE',
-        desc: (
-            <>
-                Tu as <strong className="text-[#4ade80]">{CHOICE_TIME} secondes</strong> pour
-                choisir ta piste, et <strong className="text-[#4ade80]">{skipsText}</strong>.
-                Aucun retour en arrière possible. Choisis bien.
-            </>
-        ),
-        visual: (
-            <div className="relative">
-                <MousePointer2 className="h-16 w-16 text-white opacity-20" />
-                <motion.div
-                    animate={{ y: [0, 10, 0] }}
-                    transition={{ repeat: Infinity, duration: 1.5 }}
-                    className="absolute inset-0 flex items-center justify-center"
-                >
-                    <ArrowDownToLine className="h-8 w-8 text-[#4ade80] drop-shadow-[0_0_10px_rgba(74,222,128,0.8)]" />
-                </motion.div>
-            </div>
-        ),
-    },
-    {
-        id: 'survie',
-        title: 'LA SURVIE',
-        desc: (
-            <>
-                Tu as <strong className="text-[#4ade80]">{rules.maxContracts} contrats</strong> de{' '}
-                <strong className="text-[#4ade80]">{rules.intactTime}s</strong>. Raté de peu : le
-                contrat est endommagé (<strong className="text-[#4ade80]">{rules.damagedTime}s</strong>
-                ). Un contrat endommagé qui échoue est perdu. Un contrat réussi est réparé.
-            </>
-        ),
-        visual: (
-            <div className="relative flex h-16 w-32 rounded-full border-2 border-white/20 p-1">
-                <motion.div
-                    animate={{ width: ['20%', '100%'] }}
-                    transition={{
-                        repeat: Infinity,
-                        duration: 1.5,
-                        ease: 'easeOut',
-                        repeatDelay: 0.5,
-                    }}
-                    className="h-full rounded-full bg-[#4ade80] shadow-[0_0_15px_rgba(74,222,128,0.6)]"
-                />
-            </div>
-        ),
-    },
-    {
-        id: 'prime',
-        title: 'LA PRIME',
-        desc: (
-            <>
-                {rules.regainStreak === null ? (
-                    <>
-                        Les contrats perdus ne reviennent{' '}
-                        <strong className="text-[#4ade80]">jamais</strong>. Chaque victoire durcit la
-                        manche suivante.
-                    </>
-                ) : (
-                    <>
-                        Enchaîne les victoires (une manche parfaite compte double) : à{' '}
-                        <strong className="text-[#4ade80]">{rules.regainStreak} de série</strong>,
-                        tu regagnes un contrat.
-                    </>
-                )}
-            </>
-        ),
-        visual: (
-            <div className="flex gap-2">
-                <Star className="h-12 w-12 fill-[#4ade80] text-[#4ade80] drop-shadow-[0_0_10px_rgba(74,222,128,0.8)]" />
-                <Star className="h-12 w-12 fill-[#4ade80] text-[#4ade80] drop-shadow-[0_0_10px_rgba(74,222,128,0.8)]" />
-                <motion.div
-                    animate={{ scale: [1, 1.3, 1] }}
-                    transition={{ repeat: Infinity, duration: 1.5 }}
-                >
-                    <Star className="h-12 w-12 fill-[#4ade80] text-[#4ade80] drop-shadow-[0_0_15px_rgba(74,222,128,1)]" />
-                </motion.div>
-            </div>
-        ),
-    },
-];
+        {
+            id: 'cible',
+            title: 'LA CIBLE',
+            desc: (
+                <>
+                    Tu as <strong className="text-[#4ade80]">{CHOICE_TIME} secondes</strong> pour
+                    choisir ta piste, et <strong className="text-[#4ade80]">{skipsText}</strong>.
+                    Aucun retour en arrière possible. Manche 1 : trouve{' '}
+                    <strong className="text-[#4ade80]">{first.targetWordCount} mots</strong>{' '}
+                    (objectif <strong className="text-[#4ade80]">{first.thresholdPercent} %</strong>
+                    ).
+                </>
+            ),
+            visual: (
+                <div className="relative">
+                    <MousePointer2 className="h-16 w-16 text-white opacity-20" />
+                    <motion.div
+                        animate={{ y: [0, 10, 0] }}
+                        transition={{ repeat: Infinity, duration: 1.5 }}
+                        className="absolute inset-0 flex items-center justify-center"
+                    >
+                        <ArrowDownToLine className="h-8 w-8 text-[#4ade80] drop-shadow-[0_0_10px_rgba(74,222,128,0.8)]" />
+                    </motion.div>
+                </div>
+            ),
+        },
+        {
+            id: 'survie',
+            title: 'LA SURVIE',
+            desc: (
+                <>
+                    Tu as <strong className="text-[#4ade80]">{rules.maxContracts} contrats</strong>{' '}
+                    de <strong className="text-[#4ade80]">{rules.intactTime}s</strong>. Raté de peu
+                    : le contrat est endommagé (
+                    <strong className="text-[#4ade80]">{rules.damagedTime}s</strong>
+                    ). Un contrat endommagé qui échoue est perdu. Un contrat réussi est réparé.
+                </>
+            ),
+            visual: (
+                <div className="relative flex h-16 w-32 rounded-full border-2 border-white/20 p-1">
+                    <motion.div
+                        animate={{ width: ['20%', '100%'] }}
+                        transition={{
+                            repeat: Infinity,
+                            duration: 1.5,
+                            ease: 'easeOut',
+                            repeatDelay: 0.5,
+                        }}
+                        className="h-full rounded-full bg-[#4ade80] shadow-[0_0_15px_rgba(74,222,128,0.6)]"
+                    />
+                </div>
+            ),
+        },
+        {
+            id: 'prime',
+            title: 'LA PRIME',
+            desc: (
+                <>
+                    {rules.regainStreak === null ? (
+                        <>
+                            Les contrats perdus ne reviennent{' '}
+                            <strong className="text-[#4ade80]">jamais</strong>. Chaque victoire
+                            durcit la manche suivante.
+                        </>
+                    ) : (
+                        <>
+                            Enchaîne les victoires (une manche parfaite compte double) : à{' '}
+                            <strong className="text-[#4ade80]">
+                                {rules.regainStreak} de série
+                            </strong>
+                            , tu regagnes un contrat.
+                        </>
+                    )}
+                </>
+            ),
+            visual: (
+                <div className="flex gap-2">
+                    <Star className="h-12 w-12 fill-[#4ade80] text-[#4ade80] drop-shadow-[0_0_10px_rgba(74,222,128,0.8)]" />
+                    <Star className="h-12 w-12 fill-[#4ade80] text-[#4ade80] drop-shadow-[0_0_10px_rgba(74,222,128,0.8)]" />
+                    <motion.div
+                        animate={{ scale: [1, 1.3, 1] }}
+                        transition={{ repeat: Infinity, duration: 1.5 }}
+                    >
+                        <Star className="h-12 w-12 fill-[#4ade80] text-[#4ade80] drop-shadow-[0_0_15px_rgba(74,222,128,1)]" />
+                    </motion.div>
+                </div>
+            ),
+        },
+    ];
 };
 
 export default function FillyricsBriefing({ difficulty }: { difficulty: FillyricsDifficulty }) {
-    const slides = useMemo(() => buildSlides(getRules(difficulty)), [difficulty]);
+    const slides = useMemo(() => buildSlides(getRules(difficulty), difficulty), [difficulty]);
     const [step, setStep] = useState(0);
     const wheelTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 

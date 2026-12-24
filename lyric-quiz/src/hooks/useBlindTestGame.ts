@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
+import { DEFAULT_BLINDTEST_SETTINGS } from '@/lib/gameSettings';
 
-export function useBlindTestGame(storageKey?: string) {
+export function useBlindTestGame(
+    storageKey?: string,
+    answerTime: number = DEFAULT_BLINDTEST_SETTINGS.answerTime
+) {
     const [score, setScore] = useState(0);
-    const [timeLeft, setTimeLeft] = useState(25);
+    const [timeLeft, setTimeLeft] = useState(answerTime);
     const [roundStatus, setRoundStatus] = useState<'playing' | 'won' | 'lost'>('playing');
 
     const [hintsUsed, setHintsUsed] = useState(0);
@@ -66,11 +70,11 @@ export function useBlindTestGame(storageKey?: string) {
     const resetRound = useCallback(() => {
         if (lives > 0) {
             setRoundStatus('playing');
-            setTimeLeft(25);
+            setTimeLeft(answerTime);
             setHintsUsed(0);
             setCurrentDurationMs(1500);
         }
-    }, [lives]);
+    }, [lives, answerTime]);
 
     return {
         lives,

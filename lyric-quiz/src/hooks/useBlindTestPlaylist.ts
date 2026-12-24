@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { SelectionItem } from '@/pages/fillyrics/FillyricsLobbyScreen';
+import { SelectionItem } from '@/components/lobby/ArtistLobby';
 import { Song } from '@/types';
 import { getArtistTopTracks } from '@/utils/api';
+import { DEFAULT_BLINDTEST_SETTINGS } from '@/lib/gameSettings';
 
 const shuffleArray = <T>(array: T[]): T[] => {
     const shuffled = [...array];
@@ -12,7 +13,10 @@ const shuffleArray = <T>(array: T[]): T[] => {
     return shuffled;
 };
 
-export const useBlindTestPlaylist = (initialSelection: SelectionItem[]) => {
+export const useBlindTestPlaylist = (
+    initialSelection: SelectionItem[],
+    songCount: number = DEFAULT_BLINDTEST_SETTINGS.songCount
+) => {
     const [playlist, setPlaylist] = useState<Song[]>([]);
     const [currentRoundIndex, setCurrentRoundIndex] = useState(0);
     const [isLoading, setIsLoading] = useState(true);
@@ -43,7 +47,7 @@ export const useBlindTestPlaylist = (initialSelection: SelectionItem[]) => {
                 }
 
                 if (!ignore) {
-                    setPlaylist(shuffleArray(validTracks));
+                    setPlaylist(shuffleArray(validTracks).slice(0, songCount));
                 }
             } catch (err: any) {
                 if (!ignore) setError(err.message || 'Erreur de chargement');
@@ -56,7 +60,7 @@ export const useBlindTestPlaylist = (initialSelection: SelectionItem[]) => {
         return () => {
             ignore = true;
         };
-    }, [initialSelection]);
+    }, [initialSelection, songCount]);
 
     const nextRound = useCallback(() => {
         setCurrentRoundIndex((prev) => prev + 1);
